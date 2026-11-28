@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Nền bo tròn Gradient Đỏ Son - Đỏ Đô cát tường -->
+    <path
+        android:pathData="M24,6 L84,6 A18,18 0 0,1 102,24 L102,84 A18,18 0 0,1 84,102 L24,102 A18,18 0 0,1 6,84 L6,24 A18,18 0 0,1 24,6 Z"
+        android:fillColor="#B91C1C" />
+
+    <!-- Viền chỉ vàng kim sang trọng -->
+    <path
+        android:pathData="M24,10 L84,10 A14,14 0 0,1 98,24 L98,84 A14,14 0 0,1 84,98 L24,98 A14,14 0 0,1 10,84 L10,24 A14,14 0 0,1 24,10 Z"
+        android:strokeWidth="1.5"
+        android:strokeColor="#FDE047"
+        android:fillColor="#00000000" />
+
+    <!-- Tờ lịch trắng kem bo góc -->
+    <path
+        android:pathData="M26,24 L82,24 A6,6 0 0,1 88,30 L88,80 A6,6 0 0,1 82,86 L26,86 A6,6 0 0,1 20,80 L20,30 A6,6 0 0,1 26,24 Z"
+        android:fillColor="#FFFBEB" />
+
+    <!-- Gáy lịch phía trên màu Vàng Đồng -->
+    <path
+        android:pathData="M26,24 L82,24 A6,6 0 0,1 88,30 L88,42 L20,42 L20,30 A6,6 0 0,1 26,24 Z"
+        android:fillColor="#D97706" />
+
+    <!-- Hai móc treo lịch -->
+    <path
+        android:pathData="M36,18 L40,18 L40,28 L36,28 Z M68,18 L72,18 L72,28 L68,28 Z"
+        android:fillColor="#FDE047" />
+
+    <!-- Vầng Trăng Khuyết Âm Lịch ở trung tâm -->
+    <path
+        android:pathData="M56,49 C47.5,49 41,55.5 41,64 C41,72.5 47.5,79 56,79 C60.5,79 64.5,77 67.2,73.8 C65.5,74.4 63.6,74.8 61.6,74.8 C53.8,74.8 47.5,68.5 47.5,60.7 C47.5,55.4 50.4,50.8 54.8,48.4 C55.2,48.7 55.6,49 56,49 Z"
+        android:fillColor="#DC2626" />
+
+    <!-- Ngôi sao vàng bên cạnh vầng trăng -->
+    <path
+        android:pathData="M65,53 L66.6,56.3 L70.2,56.8 L67.6,59.3 L68.2,62.9 L65,61.2 L61.8,62.9 L62.4,59.3 L59.8,56.8 L63.4,56.3 Z"
+        android:fillColor="#F59E0B" />
+</vector>
