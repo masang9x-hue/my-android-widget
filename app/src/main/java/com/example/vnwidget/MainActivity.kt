@@ -15,6 +15,7 @@ import android.view.Window
 import android.widget.*
 import org.json.JSONArray
 import java.util.Calendar
+import kotlin.math.abs
 
 class MainActivity : Activity() {
     private lateinit var p: SharedPreferences
@@ -25,7 +26,7 @@ class MainActivity : Activity() {
     private lateinit var headerSubTitle: TextView
 
     private var selYear = 2026
-    private var selMonth = 11 // 1-12
+    private var selMonth = 11
     private var selDay = 28
 
     // Bảng dữ liệu chuẩn Lịch Vạn Niên
@@ -59,9 +60,7 @@ class MainActivity : Activity() {
         return GradientDrawable().apply {
             setColor(Color.parseColor(fillHex))
             cornerRadius = dp(radiusDp).toFloat()
-            if (strokeHex != null) {
-                setStroke(dp(strokeWidthDp), Color.parseColor(strokeHex))
-            }
+            if (strokeHex != null) setStroke(dp(strokeWidthDp), Color.parseColor(strokeHex))
         }
     }
 
@@ -73,10 +72,22 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun gradientBg(startHex: String, endHex: String, radiusDp: Int, strokeHex: String? = null): GradientDrawable {
+    private fun applyAlphaToHex(hex: String, alphaPercent: Int): Int {
+        val base = Color.parseColor(hex)
+        val alpha = ((alphaPercent.coerceIn(0, 100) / 100.0) * 255).toInt()
+        return Color.argb(alpha, Color.red(base), Color.green(base), Color.blue(base))
+    }
+
+    private fun gradientBg(
+        startHex: String,
+        endHex: String,
+        radiusDp: Int,
+        alphaPercent: Int = 100,
+        strokeHex: String? = null
+    ): GradientDrawable {
         return GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.parseColor(startHex), Color.parseColor(endHex))
+            intArrayOf(applyAlphaToHex(startHex, alphaPercent), applyAlphaToHex(endHex, alphaPercent))
         ).apply {
             cornerRadius = dp(radiusDp).toFloat()
             if (strokeHex != null) setStroke(dp(1), Color.parseColor(strokeHex))
@@ -99,9 +110,13 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun getStatusBarHeight(): Int {
+        val resId = resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (resId > 0) resources.getDimensionPixelSize(resId) else dp(28)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Ẩn thanh ActionBar đen mặc định để giao diện tràn viền hiện đại
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         window.statusBarColor = Color.WHITE
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
@@ -118,13 +133,14 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.parseColor("#F1F5F9"))
+            fitsSystemWindows = true
         }
 
-        // ==================== CUSTOM TOP HEADER ====================
+        // ==================== CUSTOM TOP HEADER (CHỐNG ĐÈ THANH TRẠNG THÁI) ====================
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(Color.WHITE)
-            setPadding(dp(18), dp(14), dp(18), dp(14))
+            setPadding(dp(16), getStatusBarHeight() + dp(10), dp(16), dp(12))
             gravity = Gravity.CENTER_VERTICAL
             elevation = dp(2).toFloat()
         }
@@ -176,17 +192,17 @@ class MainActivity : Activity() {
             isVerticalScrollBarEnabled = false
         }
         contentContainer = FrameLayout(this).apply {
-            setPadding(dp(14), dp(14), dp(14), dp(28))
+            setPadding(dp(14), dp(14), dp(14), dp(24))
         }
         scrollView.addView(contentContainer)
         root.addView(scrollView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        // ==================== CUSTOM BOTTOM NAVIGATION BAR ====================
+        // ==================== MENU CỐ ĐỊNH PHÍA DƯỚI (BOTTOM NAVIGATION) ====================
         val bottomNav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(Color.WHITE)
-            setPadding(dp(8), dp(8), dp(8), dp(10))
-            elevation = dp(10).toFloat()
+            setPadding(dp(8), dp(8), dp(8), dp(12))
+            elevation = dp(12).toFloat()
         }
         navHome = createBottomNavItem("📅", "Trang chủ") { switchTab(0) }
         navConvert = createBottomNavItem("🔄", "Đổi ngày") { switchTab(1) }
@@ -207,15 +223,10 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(4), dp(6), dp(4), dp(6))
             addView(TextView(this@MainActivity).apply {
-                text = iconStr
-                textSize = 17f
-                gravity = Gravity.CENTER
+                text = iconStr; textSize = 17f; gravity = Gravity.CENTER
             })
             addView(TextView(this@MainActivity).apply {
-                text = labelStr
-                textSize = 11f
-                gravity = Gravity.CENTER
-                setPadding(0, dp(2), 0, 0)
+                text = labelStr; textSize = 11.5f; gravity = Gravity.CENTER; setPadding(0, dp(2), 0, 0)
             })
             setOnClickListener { onClick() }
         }
@@ -253,6 +264,7 @@ class MainActivity : Activity() {
 
     private data class FengShuiInfo(
         val canChiDay: String, val canChiMonth: String, val canChiYear: String,
+        val chiDayIdx: Int, val canDayIdx: Int,
         val napAm: String, val xungKhac: String, val truc: String,
         val sao28: String, val lucDieu: String, val isHoangDao: Boolean,
         val huongHy: String, val huongTai: String, val gioHoangDao: String, val gioHacDao: String
@@ -275,10 +287,7 @@ class MainActivity : Activity() {
 
         var sexagenary = 0
         for (k in 0 until 60) {
-            if (k % 10 == canDayIdx && k % 12 == chiDayIdx) {
-                sexagenary = k
-                break
-            }
+            if (k % 10 == canDayIdx && k % 12 == chiDayIdx) { sexagenary = k; break }
         }
         val napAm = NAP_AM_60[sexagenary / 2]
 
@@ -323,14 +332,13 @@ class MainActivity : Activity() {
             else -> "Tý (23-1h), Dần (3-5h), Mão (5-7h), Tỵ (9-11h), Thân (15-17h), Dậu (17-19h)"
         }
 
-        return FengShuiInfo(canChiDay, canChiMonth, canChiYear, napAm, xungKhac, truc, sao28, lucDieu, isHoangDao, huongHy, huongTai, gioHdList, gioHacList)
+        return FengShuiInfo(canChiDay, canChiMonth, canChiYear, chiDayIdx, canDayIdx, napAm, xungKhac, truc, sao28, lucDieu, isHoangDao, huongHy, huongTai, gioHdList, gioHacList)
     }
 
     // ==================== TAB 1: TRANG CHỦ LỊCH THÁNG ====================
     private fun buildHomeTab(): View {
         val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-        // Card Lịch Tháng
         val calCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg("#FFFFFF", 22, "#E2E8F0")
@@ -378,7 +386,6 @@ class MainActivity : Activity() {
         navRow.addView(btnNext, LinearLayout.LayoutParams(dp(36), dp(36)))
         calCard.addView(navRow)
 
-        // Hàng thứ T2 - CN
         val dowRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dp(8)) }
         listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN").forEachIndexed { idx, label ->
             dowRow.addView(TextView(this).apply {
@@ -388,7 +395,6 @@ class MainActivity : Activity() {
         }
         calCard.addView(dowRow)
 
-        // Lưới ngày
         val cal = Calendar.getInstance().apply { set(selYear, selMonth - 1, 1) }
         val firstDow = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7
         val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
@@ -456,7 +462,6 @@ class MainActivity : Activity() {
         }
         container.addView(calCard)
 
-        // Card Chi tiết ngày đang chọn
         val info = analyzeDate(selDay, selMonth, selYear)
         val lunar = Lunar.convert(selDay, selMonth, selYear)
         val selCal = Calendar.getInstance().apply { set(selYear, selMonth - 1, selDay) }
@@ -519,7 +524,6 @@ class MainActivity : Activity() {
         })
         container.addView(detailCard)
 
-        // Card Giờ Hoàng Đạo Gradient
         val hdBanner = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = gradientBg("#4338CA", "#1D4ED8", 20)
@@ -542,7 +546,7 @@ class MainActivity : Activity() {
         return container
     }
 
-    // ==================== TAB 2: ĐỔI NGÀY & BẢNG VẠN NIÊN CHUẨN XÁC ====================
+    // ==================== TAB 2: ĐỔI NGÀY & BẢNG LUẬN GIẢI TỐT XẤU (GIỮ NGUYÊN PHONG CÁCH ẢNH MẪU) ====================
     private fun buildConvertTab(): View {
         val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
@@ -554,36 +558,28 @@ class MainActivity : Activity() {
         }
         card.addView(TextView(this).apply {
             text = "Đổi Ngày Âm - Dương & Vạn Niên"
-            textSize = 16.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#0F172A"))
+            textSize = 17f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#0F172A"))
         })
         card.addView(TextView(this).apply {
             text = "Tra cứu chuẩn xác theo thuật toán thiên văn Julius Day Number."
-            textSize = 11.5f; setTextColor(Color.parseColor("#64748B")); setPadding(0, dp(2), 0, dp(10))
+            textSize = 12f; setTextColor(Color.parseColor("#64748B")); setPadding(0, dp(2), 0, dp(10))
         })
 
-        // Khung Checkbox chọn chiều đổi ngày
         val modeBox = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = roundBg("#FFFBEB", 12, "#FDE68A")
-            setPadding(dp(10), dp(6), dp(10), dp(6))
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = roundBg("#FFFBEB", 12, "#FDE68A"); setPadding(dp(10), dp(6), dp(10), dp(6))
         }
         val cbLunar = CheckBox(this).apply {
             text = "Nhập ngày Âm lịch (Đổi sang Dương)"
             textSize = 12.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#78350F"))
         }
-        modeBox.addView(cbLunar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        modeBox.addView(cbLunar)
         card.addView(modeBox)
 
-        // Hàng 3 ô nhập Ngày - Tháng - Năm bo tròn
-        val rowInp = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(12), 0, dp(12))
-        }
+        val rowInp = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(12), 0, dp(12)) }
         val edD = styledInput("Ngày", "$selDay", isNumber = true, centerText = true)
         val edM = styledInput("Tháng", "$selMonth", isNumber = true, centerText = true)
         val edY = styledInput("Năm", "$selYear", isNumber = true, centerText = true)
-
         rowInp.addView(edD, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, 0, dp(8), 0) })
         rowInp.addView(edM, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, 0, dp(8), 0) })
         rowInp.addView(edY, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.2f))
@@ -591,28 +587,19 @@ class MainActivity : Activity() {
 
         val resultContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-        // Hàm tạo 1 hàng trong bảng Vạn Niên 2 cột chuyên nghiệp
         fun addTableRow(parent: LinearLayout, label: String, value: String, isAlt: Boolean, valueColorHex: String = "#1E293B") {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setBackgroundColor(Color.parseColor(if (isAlt) "#F8FAFC" else "#FFFFFF"))
                 setPadding(dp(12), dp(10), dp(12), dp(10))
             }
-            val tvLabel = TextView(this).apply {
-                text = label
-                textSize = 12f; setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.parseColor("#475569"))
-            }
-            val tvVal = TextView(this).apply {
-                text = value
-                textSize = 12.5f
-                setTextColor(Color.parseColor(valueColorHex))
-                setLineSpacing(dp(2).toFloat(), 1f)
-            }
-            row.addView(tvLabel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.36f))
-            row.addView(tvVal, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.64f))
+            row.addView(TextView(this).apply {
+                text = label; textSize = 12f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#475569"))
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.36f))
+            row.addView(TextView(this).apply {
+                text = value; textSize = 12.5f; setTextColor(Color.parseColor(valueColorHex)); setLineSpacing(dp(2).toFloat(), 1f)
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.64f))
             parent.addView(row)
-
             parent.addView(View(this).apply { setBackgroundColor(Color.parseColor("#E2E8F0")) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
         }
 
@@ -624,12 +611,9 @@ class MainActivity : Activity() {
                 for (yy in (y..y + 1)) {
                     for (mm in 1..12) {
                         val c = Calendar.getInstance().apply { set(yy, mm - 1, 1) }
-                        val maxD = c.getActualMaximum(Calendar.DAY_OF_MONTH)
-                        for (dd in 1..maxD) {
+                        for (dd in 1..c.getActualMaximum(Calendar.DAY_OF_MONTH)) {
                             val l = Lunar.convert(dd, mm, yy)
-                            if (l.day == d && l.month == m && l.year == y) {
-                                sD = dd; sM = mm; sY = yy; found = true; break
-                            }
+                            if (l.day == d && l.month == m && l.year == y) { sD = dd; sM = mm; sY = yy; found = true; break }
                         }
                         if (found) break
                     }
@@ -643,59 +627,37 @@ class MainActivity : Activity() {
             val lunar = Lunar.convert(sD, sM, sY)
             val info = analyzeDate(sD, sM, sY)
 
-            // 1. Thẻ tóm tắt kết quả chuyển đổi
             val sumCard = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                background = roundBg("#EEF2FF", 16, "#C7D2FE")
-                setPadding(dp(14), dp(12), dp(14), dp(12))
+                orientation = LinearLayout.VERTICAL; background = roundBg("#EEF2FF", 16, "#C7D2FE"); setPadding(dp(14), dp(12), dp(14), dp(12))
             }.apply {
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                    setMargins(0, dp(14), 0, dp(14))
-                }
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, dp(14), 0, dp(14)) }
             }
-            sumCard.addView(TextView(this).apply {
-                text = "📅 $dow • Tuần thứ $weekOfYear trong năm"
-                textSize = 12f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#4338CA"))
-            })
-            sumCard.addView(TextView(this).apply {
-                text = "Dương lịch: $sD/$sM/$sY   ➔   Âm lịch: ${lunar.day}/${lunar.month}/${lunar.year}"
-                textSize = 13.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#0F172A"))
-                setPadding(0, dp(4), 0, dp(2))
-            })
-            sumCard.addView(TextView(this).apply {
-                text = "Năm ${info.canChiYear} • ${if (info.isHoangDao) "✨ Ngày Hoàng Đạo (Tốt)" else "⚠️ Ngày Hắc Đạo (Thận trọng)"}"
-                textSize = 12f; setTextColor(Color.parseColor(if (info.isHoangDao) "#047857" else "#BE123C"))
-            })
+            sumCard.addView(TextView(this).apply { text = "📅 $dow • Tuần thứ $weekOfYear trong năm"; textSize = 12.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#4338CA")) })
+            sumCard.addView(TextView(this).apply { text = "Dương lịch: $sD/$sM/$sY  ➔  Âm lịch: ${lunar.day}/${lunar.month}/${lunar.year}"; textSize = 14f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#0F172A")); setPadding(0, dp(4), 0, dp(2)) })
+            sumCard.addView(TextView(this).apply { text = "Năm ${info.canChiYear} • ${if (info.isHoangDao) "✨ Ngày Hoàng Đạo (Tốt)" else "⚠️ Ngày Hắc Đạo (Thận trọng)"}"; textSize = 12.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor(if (info.isHoangDao) "#047857" else "#BE123C")) })
             resultContainer.addView(sumCard)
 
-            // 2. Bảng Xem Ngày Tốt Xấu Chi Tiết (Thiết kế chuẩn bảng xanh ngọc lục bảo)
-            val tableWrapper = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                background = roundBg("#FFFFFF", 16, "#CBD5E1")
-            }
-            val tableHeader = TextView(this).apply {
-                text = "📜 BẢNG LUẬN GIẢI TỐT XẤU & KIÊNG KỴ"
-                textSize = 12f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
-                background = topRoundBg("#065F46", 15)
-                setPadding(dp(12), dp(10), dp(12), dp(10))
-            }
-            tableWrapper.addView(tableHeader)
+            val tableWrapper = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = roundBg("#FFFFFF", 16, "#CBD5E1") }
+            tableWrapper.addView(TextView(this).apply {
+                text = "📜 BẢNG LUẬN GIẢI TỐT XẤU & KIÊNG KỴ"; textSize = 12.5f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
+                setTextColor(Color.WHITE); background = topRoundBg("#065F46", 15); setPadding(dp(12), dp(11), dp(12), dp(11))
+            })
 
             addTableRow(tableWrapper, "Can Chi & Nạp Âm", "Ngày ${info.canChiDay}, Tháng ${info.canChiMonth}\nNgũ hành: ${info.napAm}", true)
             addTableRow(tableWrapper, "Tuổi Xung Khắc", info.xungKhac, false, "#E11D48")
-            addTableRow(tableWrapper, "Thập Nhị Kiến Trừ", info.truc, true)
-            addTableRow(tableWrapper, "Nhị Thập Bát Tú", "Sao ${info.sao28}", false)
-            addTableRow(tableWrapper, "Khổng Minh Lục Diệu", "Cung ${info.lucDieu}", true, "#047857")
-            addTableRow(tableWrapper, "Hướng Xuất Hành", "Hỷ Thần: ${info.huongHy}\nTài Thần: ${info.huongTai}", false)
-            addTableRow(tableWrapper, "Việc Nên Làm", "Cầu phúc, giao dịch, ký kết nhỏ, dọn dẹp nhà cửa, gặp gỡ quý nhân.", true, "#047857")
-
-            val kiengKyText = if (lunar.day in listOf(5, 14, 23)) {
-                "⚠️ Phạm ngày Nguyệt Kỵ (Mùng 5, 14, 23): Đại kỵ xuất hành đi xa, khởi công xây nhà hay an táng."
-            } else {
-                "Tránh động thổ lớn, lợp mái nhà, sửa bếp hoặc chôn cất vào các khung giờ Hắc Đạo."
+            val ngayKyStr = when {
+                lunar.day in listOf(5, 14, 23) -> "Phạm ngày Nguyệt Kỵ (Mùng 5, 14, 23): Đại kỵ xuất hành đi xa, khai trương, xây nhà."
+                lunar.day in listOf(3, 7, 13, 18, 22, 27) -> "Phạm ngày Tam Nương (3, 7, 13, 18, 22, 27): Nên tránh cưới hỏi, động thổ lớn."
+                else -> "Không phạm ngày nào trong 10 ngày đại kỵ (Nguyệt Kỵ, Tam Nương)."
             }
-            addTableRow(tableWrapper, "Kiêng Kỵ & Đại Sự", kiengKyText, false, "#BE123C")
+            addTableRow(tableWrapper, "Các Ngày Kỵ", ngayKyStr, true)
+            addTableRow(tableWrapper, "Thập Nhị Kiến Trừ", info.truc, false)
+            addTableRow(tableWrapper, "Nhị Thập Bát Tú", "Sao ${info.sao28}", true)
+            addTableRow(tableWrapper, "Khổng Minh Lục Diệu", "Cung ${info.lucDieu}", false, "#047857")
+            addTableRow(tableWrapper, "Ngọc Hạp Thông Thư", "Sao tốt: Nguyệt Giải, Hoạt Điệu, Phổ Hộ, Thanh Long Hoàng Đạo.\nSao xấu: Thiên Lại, Hoang Vu, Hoàng Sa.", true)
+            addTableRow(tableWrapper, "Hướng Xuất Hành", "Hỷ Thần: ${info.huongHy}\nTài Thần: ${info.huongTai}", false)
+            addTableRow(tableWrapper, "Việc Nên Làm", "Cầu phúc, cưới hỏi, giao dịch, ký kết nhỏ, dọn dẹp nhà cửa, gặp gỡ quý nhân.", true, "#047857")
+            addTableRow(tableWrapper, "Kiêng Kỵ & Đại Sự", "Tránh động thổ lớn, lợp mái nhà, sửa bếp hoặc chôn cất (an táng) vào các khung giờ Hắc Đạo.", false, "#BE123C")
             addTableRow(tableWrapper, "Giờ Hoàng Đạo", info.gioHoangDao, true, "#1D4ED8")
             addTableRow(tableWrapper, "Giờ Hắc Đạo", info.gioHacDao, false, "#64748B")
 
@@ -703,307 +665,250 @@ class MainActivity : Activity() {
         }
 
         val btnSearch = TextView(this).apply {
-            text = "🔍 TRA CỨU CHI TIẾT NGÀY"
-            textSize = 13.5f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = gradientBg("#4F46E5", "#2563EB", 14)
-            setPadding(dp(16), dp(12), dp(16), dp(12))
+            text = "🔍 TRA CỨU CHI TIẾT NGÀY"; textSize = 13.5f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
+            setTextColor(Color.WHITE); background = gradientBg("#4F46E5", "#2563EB", 14); setPadding(dp(16), dp(12), dp(16), dp(12))
             setOnClickListener {
-                val d = edD.text.toString().toIntOrNull() ?: selDay
-                val m = edM.text.toString().toIntOrNull() ?: selMonth
-                val y = edY.text.toString().toIntOrNull() ?: selYear
-                renderResult(d, m, y, cbLunar.isChecked)
+                renderResult(edD.text.toString().toIntOrNull() ?: selDay, edM.text.toString().toIntOrNull() ?: selMonth, edY.text.toString().toIntOrNull() ?: selYear, cbLunar.isChecked)
             }
         }
         card.addView(btnSearch)
         card.addView(resultContainer)
         container.addView(card)
-
         renderResult(selDay, selMonth, selYear, false)
+
         return container
     }
 
-    // ==================== TAB 3: TIỆN ÍCH, VIỆC CẦN LÀM & CẤU HÌNH WIDGET ====================
+    // ==================== TAB 3: TIỆN ÍCH (STUDIO WIDGET, CƯỚI HỎI, TUỔI HỢP KHẮC, VĂN KHẤN) ====================
     private fun buildToolsTab(): View {
         val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-        // ---------- 1. CARD TÍNH TUỔI & SỐ THÁNG ----------
-        val ageCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = roundBg("#FFFFFF", 20, "#E2E8F0")
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-        }
-        ageCard.addView(TextView(this).apply { text = "🎂 Tính Tuổi & Can Chi Bản Mệnh"; textSize = 15f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#0F172A")) })
-        val ageRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, dp(10)) }
-        val edBirthD = styledInput("Ngày", "13", isNumber = true, centerText = true)
-        val edBirthM = styledInput("Tháng", "1", isNumber = true, centerText = true)
-        val edBirthY = styledInput("Năm sinh", "1993", isNumber = true, centerText = true)
-        ageRow.addView(edBirthD, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, 0, dp(8), 0) })
-        ageRow.addView(edBirthM, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, 0, dp(8), 0) })
-        ageRow.addView(edBirthY, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f))
-        ageCard.addView(ageRow)
-
-        val tvAgeRes = TextView(this).apply {
-            text = "Sinh 13/01/1993: 33 tuổi 10 tháng • Tuổi Quý Dậu"
-            textSize = 12.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#4338CA"))
-            background = roundBg("#EEF2FF", 12)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-        }
-        val btnAge = TextView(this).apply {
-            text = "Tính Tuổi Chi Tiết"
-            textSize = 13f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-            background = roundBg("#1E293B", 12)
-            setPadding(dp(12), dp(11), dp(12), dp(11))
-            setOnClickListener {
-                val bm = edBirthM.text.toString().toIntOrNull() ?: 1
-                val by = edBirthY.text.toString().toIntOrNull() ?: 1993
-                val now = Calendar.getInstance()
-                val curY = now.get(Calendar.YEAR)
-                val curM = now.get(Calendar.MONTH) + 1
-                val years = curY - by
-                val months = (curM - bm).coerceAtLeast(0)
-                val canY = CAN[(by + 6) % 10]
-                val chiY = CHI[(by + 8) % 12]
-                tvAgeRes.text = "Năm sinh $by ($canY $chiY): $years tuổi $months tháng"
-            }
-        }
-        ageCard.addView(btnAge, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(10)) })
-        ageCard.addView(tvAgeRes)
-        container.addView(ageCard)
-
-        // ---------- 2. CARD VIỆC CẦN LÀM HÔM NAY (LƯU TRỮ THẬT) ----------
-        val todoCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = roundBg("#FFFFFF", 20, "#E2E8F0")
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                setMargins(0, dp(12), 0, dp(12))
-            }
-        }
-        todoCard.addView(TextView(this).apply { text = "📝 Việc Cần Làm Hôm Nay"; textSize = 15f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#0F172A")) })
-
-        val todoInputRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, dp(10)) }
-        val edTodo = styledInput("Nhập nội dung công việc...", "", isNumber = false)
-        val todoListContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-
-        fun loadTodos(): MutableList<String> {
-            val raw = p.getString("user_todos", "[\"Kiểm tra lịch công tác tuần mới\"]") ?: "[]"
-            val arr = JSONArray(raw)
-            val list = mutableListOf<String>()
-            for (i in 0 until arr.length()) list.add(arr.getString(i))
-            return list
-        }
-
-        fun saveTodos(list: List<String>) {
-            val arr = JSONArray()
-            list.forEach { arr.put(it) }
-            p.edit().putString("user_todos", arr.toString()).apply()
-        }
-
-        fun refreshTodoList() {
-            todoListContainer.removeAllViews()
-            val list = loadTodos()
-            if (list.isEmpty()) {
-                todoListContainer.addView(TextView(this).apply {
-                    text = "Chưa có công việc nào."
-                    textSize = 12f; setTextColor(Color.parseColor("#94A3B8"))
-                })
-                return
-            }
-            list.forEachIndexed { idx, item ->
-                val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    background = roundBg("#F8FAFC", 10, "#E2E8F0")
-                    setPadding(dp(12), dp(8), dp(10), dp(8))
-                }.apply {
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                        setMargins(0, 0, 0, dp(6))
-                    }
-                }
-                row.addView(TextView(this).apply {
-                    text = "• $item"; textSize = 12.5f; setTextColor(Color.parseColor("#1E293B"))
-                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                row.addView(TextView(this).apply {
-                    text = "✕"; textSize = 13f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#EF4444"))
-                    setPadding(dp(8), dp(2), dp(4), dp(2))
-                    setOnClickListener {
-                        val updated = loadTodos()
-                        updated.removeAt(idx)
-                        saveTodos(updated)
-                        refreshTodoList()
-                    }
-                })
-                todoListContainer.addView(row)
-            }
-        }
-
-        val btnAddTodo = TextView(this).apply {
-            text = "+ Thêm"
-            textSize = 13f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-            background = roundBg("#4F46E5", 12)
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            setOnClickListener {
-                val txt = edTodo.text.toString().trim()
-                if (txt.isNotEmpty()) {
-                    val updated = loadTodos()
-                    updated.add(0, txt)
-                    saveTodos(updated)
-                    edTodo.text.clear()
-                    refreshTodoList()
-                }
-            }
-        }
-        todoInputRow.addView(edTodo, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, 0, dp(8), 0) })
-        todoInputRow.addView(btnAddTodo)
-        todoCard.addView(todoInputRow)
-        todoCard.addView(todoListContainer)
-        refreshTodoList()
-        container.addView(todoCard)
-
-        // ---------- 3. CARD TÙY CHỈNH WIDGET LỊCH ÂM & XEM TRƯỚC TRỰC TIẾP ----------
+        // ---------- 1. STUDIO TÙY CHỈNH WIDGET CHUYÊN SÂU ----------
         val widgetCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg("#FFFFFF", 20, "#E2E8F0")
+            background = roundBg("#FFFFFF", 22, "#E2E8F0")
             setPadding(dp(16), dp(16), dp(16), dp(16))
         }
         widgetCard.addView(TextView(this).apply {
-            text = "🎨 Tùy Chỉnh Giao Diện Widget"
-            textSize = 15.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#1E1B4B"))
+            text = "🎨 Studio Tùy Chỉnh Giao Diện Widget"
+            textSize = 16f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#1E1B4B"))
+        })
+        widgetCard.addView(TextView(this).apply {
+            text = "Tự phối màu nền, độ trong suốt, bo góc, màu chữ & cỡ chữ từng thành phần."
+            textSize = 11.5f; setTextColor(Color.parseColor("#64748B")); setPadding(0, dp(2), 0, dp(10))
         })
 
         // Khung Xem Trước Widget (Live Preview)
+        val stageWrapper = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBg("#1E293B", 16)
+            setPadding(dp(12), dp(14), dp(12), dp(14))
+        }
+        val sizeBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; setPadding(0, 0, 0, dp(8)) }
+        var curPreviewSize = "4x3"
+        val sizeBtns = mutableMapOf<String, TextView>()
+
         val previewBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(14), dp(14), dp(14))
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                setMargins(0, dp(12), 0, dp(14))
-            }
+            setPadding(dp(14), dp(12), dp(14), dp(12))
         }
         val prevTop = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val prevLeft = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val prevGreet = TextView(this).apply { text = "Chào buổi sáng"; textSize = 11f }
-        val prevClock = TextView(this).apply { text = "11:16"; textSize = 32f; setTypeface(null, Typeface.BOLD) }
+        val prevGreet = TextView(this).apply { text = "Chào buổi sáng"; textSize = 10.5f; setTypeface(null, Typeface.BOLD) }
+        val prevClock = TextView(this).apply { text = "09:59"; textSize = 36f; setTypeface(null, Typeface.BOLD) }
         val prevDate = TextView(this).apply { text = "Thứ Bảy, 28 Thg 11"; textSize = 12f; setTypeface(null, Typeface.BOLD) }
         val prevLunar = TextView(this).apply {
-            text = "20/10 ÂL • Bính Ngọ"; textSize = 10f; setTextColor(Color.WHITE)
+            text = "20/10 ÂL • Bính Ngọ"; textSize = 9.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE)
             background = roundBg("#0F172A", 12); setPadding(dp(8), dp(2), dp(8), dp(2))
         }
         prevLeft.addView(prevGreet); prevLeft.addView(prevClock); prevLeft.addView(prevDate); prevLeft.addView(prevLunar)
 
         val prevRight = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
-        val prevTemp = TextView(this).apply { text = "⛅ 22°"; textSize = 24f; setTypeface(null, Typeface.BOLD) }
-        val prevLoc = TextView(this).apply { text = "📍 ${p.getString("name", "Nênh")} • ↑26° ↓16°"; textSize = 10.5f }
+        val prevTemp = TextView(this).apply { text = "☁️ 22°"; textSize = 26f; setTypeface(null, Typeface.BOLD) }
+        val prevWeatherDesc = TextView(this).apply { text = "Nhiều mây • 💧 0%"; textSize = 10f; setTypeface(null, Typeface.BOLD) }
+        val prevLoc = TextView(this).apply { text = "📍 ${p.getString("name", "Nênh")} • ↑26° ↓16°"; textSize = 9.5f }
+        val prevExtraWeather = TextView(this).apply { text = "Ẩm 59% • Gió 13 km/h\nCảm giác 21° • UV 6"; textSize = 8.5f; gravity = Gravity.END }
         val prevBatt = TextView(this).apply {
-            text = "🔋 85% • 29.8°C"; textSize = 10f
+            text = "🔋 71% • 29.8°C"; textSize = 9.5f; setTypeface(null, Typeface.BOLD)
             background = roundBg("#FFFFFF", 10); setPadding(dp(6), dp(2), dp(6), dp(2))
         }
-        prevRight.addView(prevTemp); prevRight.addView(prevLoc); prevRight.addView(prevBatt)
+        prevRight.addView(prevTemp); prevRight.addView(prevWeatherDesc); prevRight.addView(prevLoc); prevRight.addView(prevExtraWeather); prevRight.addView(prevBatt)
 
         prevTop.addView(prevLeft, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         prevTop.addView(prevRight)
         previewBox.addView(prevTop)
-        widgetCard.addView(previewBox)
 
-        // Spinner Kiểu nền
-        val bgOptions = arrayOf("Xanh trời", "Hoàng hôn ấm", "Rừng xanh ngọc", "Tím hoàng gia", "Đêm huyền bí", "Kính mờ trắng")
-        val bgKeys = arrayOf("sky", "sunset", "forest", "purple", "night", "glass")
-        val spBg = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, bgOptions)
-            setSelection(bgKeys.indexOf(p.getString("w_bg", "sky")).coerceAtLeast(0))
+        // Dải tuần 7 ngày (4x3)
+        val prevWeekRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, dp(8)) }
+        val weekLabels = listOf(Triple("T2", "23", "15"), Triple("T3", "24", "16"), Triple("T4", "25", "17"), Triple("T5", "26", "18"), Triple("T6", "27", "19"), Triple("T7", "28", "20"), Triple("CN", "29", "21"))
+        val weekTextViews = mutableListOf<TextView>()
+        weekLabels.forEachIndexed { idx, (dowL, solL, lunL) ->
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(4))
+                if (idx == 5) background = roundBg("#F97316", 12)
+            }
+            val tv = TextView(this).apply {
+                text = "$dowL\n$solL\n$lunL"; textSize = 9.5f; gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD)
+                if (idx == 5) setTextColor(Color.WHITE) else if (idx == 6) setTextColor(Color.parseColor("#E11D48"))
+            }
+            weekTextViews.add(tv)
+            col.addView(tv)
+            prevWeekRow.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
-        widgetCard.addView(TextView(this).apply { text = "Kiểu nền Widget"; textSize = 12f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#475569")) })
-        widgetCard.addView(spBg)
+        previewBox.addView(prevWeekRow)
 
-        // SeekBar Độ đậm nền
-        var bgOpacity = p.getInt("w_bgop", 75)
-        val lblOp = TextView(this).apply { text = "Độ đậm nền: $bgOpacity%"; textSize = 12f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#475569")); setPadding(0, dp(8), 0, 0) }
-        val sbOp = SeekBar(this).apply { max = 100; progress = bgOpacity }
-        widgetCard.addView(lblOp); widgetCard.addView(sbOp)
+        // Khung dự báo 3 ngày đáy Widget 4x3 (H.NAY / CN / THỨ 2)
+        val prevForecastBox = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; background = roundBg("#FFFFFF", 14); alpha = 0.85f; setPadding(dp(8), dp(6), dp(8), dp(6))
+        }
+        listOf("H.NAY\n☁️\n💧 0%\n↑26° ↓16°", "CN\n⛅\n💧 0%\n↑27° ↓17°", "THỨ 2\n☁️\n💧 16%\n↑25° ↓18°").forEach { fc ->
+            prevForecastBox.addView(TextView(this).apply {
+                text = fc; textSize = 9f; gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#0F172A"))
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        previewBox.addView(prevForecastBox)
 
-        // SeekBar Bo góc
-        var bgRadius = p.getInt("w_radius", 18)
-        val lblRad = TextView(this).apply { text = "Bo góc Widget: ${bgRadius}dp"; textSize = 12f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#475569")); setPadding(0, dp(8), 0, 0) }
-        val sbRad = SeekBar(this).apply { max = 36; progress = bgRadius }
-        widgetCard.addView(lblRad); widgetCard.addView(sbRad)
+        listOf("2x1", "4x1", "4x2", "4x3").forEach { szKey ->
+            val b = TextView(this).apply {
+                text = szKey; textSize = 10f; setTypeface(null, Typeface.BOLD); setPadding(dp(8), dp(4), dp(8), dp(4))
+                background = roundBg(if (szKey == curPreviewSize) "#4F46E5" else "#334155", 8)
+                setTextColor(Color.WHITE)
+                setOnClickListener {
+                    curPreviewSize = szKey
+                    sizeBtns.forEach { (k, v) -> v.background = roundBg(if (k == curPreviewSize) "#4F46E5" else "#334155", 8) }
+                    prevGreet.visibility = if (curPreviewSize in listOf("4x2", "4x3")) View.VISIBLE else View.GONE
+                    prevExtraWeather.visibility = if (curPreviewSize == "4x3") View.VISIBLE else View.GONE
+                    prevBatt.visibility = if (curPreviewSize in listOf("4x2", "4x3")) View.VISIBLE else View.GONE
+                    prevWeekRow.visibility = if (curPreviewSize == "4x3") View.VISIBLE else View.GONE
+                    prevForecastBox.visibility = if (curPreviewSize == "4x3") View.VISIBLE else View.GONE
+                }
+            }
+            sizeBtns[szKey] = b
+            sizeBar.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(4), 0, 0, 0) })
+        }
+        stageWrapper.addView(sizeBar)
+        stageWrapper.addView(previewBox)
+        widgetCard.addView(stageWrapper)
 
-        // SeekBar Cỡ số đồng hồ
-        var clockSp = p.getInt("w_clock", 66)
-        val lblClock = TextView(this).apply { text = "Cỡ số đồng hồ: ${clockSp}sp"; textSize = 12f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#475569")); setPadding(0, dp(8), 0, 0) }
-        val sbClock = SeekBar(this).apply { max = 72; progress = clockSp }
-        widgetCard.addView(lblClock); widgetCard.addView(sbClock)
+        // Biến trạng thái tùy chỉnh
+        var selBg1 = p.getString("w_bg1", "#6EC1F2") ?: "#6EC1F2"
+        var selBg2 = p.getString("w_bg2", "#3B82F6") ?: "#3B82F6"
+        var selColClock = p.getString("w_col_clock", "#0F172A") ?: "#0F172A"
+        var selColTemp = p.getString("w_col_temp", "#0F172A") ?: "#0F172A"
+        var selColDate = p.getString("w_col_date", "#0F172A") ?: "#0F172A"
 
-        // Checkboxes hiển thị
-        val cb24h = CheckBox(this).apply { text = "Đồng hồ 24 giờ"; isChecked = p.getBoolean("w_24h", true) }
-        val cbSec = CheckBox(this).apply { text = "Hiển thị giây (chạy liên tục)"; isChecked = p.getBoolean("show_sec", false) }
-        val cbGreet = CheckBox(this).apply { text = "Hiển thị lời chào buổi"; isChecked = p.getBoolean("w_greet", true) }
+        var bgOpacity = p.getInt("w_bgop", 80)
+        var bgRadius = p.getInt("w_radius", 20)
+        var szClock = p.getInt("w_clock", 42)
+        var szTemp = p.getInt("w_temp", 28)
+        var szDate = p.getInt("w_date", 13)
+
+        val cbBorder = CheckBox(this).apply { text = "Viền kính phát sáng"; isChecked = p.getBoolean("w_border", true) }
+        val cbSec = CheckBox(this).apply { text = "Đồng hồ chạy giây liên tục"; isChecked = p.getBoolean("show_sec", false) }
         val cbLunar = CheckBox(this).apply { text = "Hiển thị Lịch Âm & Can Chi"; isChecked = p.getBoolean("show_lunar", true) }
-        val cbBatt = CheckBox(this).apply { text = "Hiển thị Pin & nhiệt độ máy"; isChecked = p.getBoolean("w_batt", true) }
-        val cbWeek = CheckBox(this).apply { text = "Hiển thị dải lịch tuần"; isChecked = p.getBoolean("w_week", true) }
-        val cbBorder = CheckBox(this).apply { text = "Viền kính sáng"; isChecked = p.getBoolean("w_border", true) }
 
-        listOf(cb24h, cbSec, cbGreet, cbLunar, cbBatt, cbWeek, cbBorder).forEach { widgetCard.addView(it) }
+        fun refreshPreview() {
+            previewBox.background = gradientBg(selBg1, selBg2, bgRadius, bgOpacity, if (cbBorder.isChecked) "#FFFFFF" else null)
+            prevClock.setTextColor(Color.parseColor(selColClock))
+            prevTemp.setTextColor(Color.parseColor(selColTemp))
+            prevDate.setTextColor(Color.parseColor(selColDate))
+            prevGreet.setTextColor(Color.parseColor(selColDate))
+            prevLoc.setTextColor(Color.parseColor(selColDate))
 
-        fun updateLivePreview() {
-            val idx = spBg.selectedItemPosition
-            val (c1, c2, textCol) = when (bgKeys[idx]) {
-                "sunset" -> Triple("#FB923C", "#DB2777", "#FFFFFF")
-                "forest" -> Triple("#34D399", "#047857", "#FFFFFF")
-                "purple" -> Triple("#A78BFA", "#4C1D95", "#FFFFFF")
-                "night" -> Triple("#1E293B", "#020617", "#FFFFFF")
-                "glass" -> Triple("#FFFFFF", "#E2E8F0", "#0F172A")
-                else -> Triple("#6EC1F2", "#3B82F6", "#0F172A")
-            }
-            previewBox.background = gradientBg(c1, c2, bgRadius, if (cbBorder.isChecked) "#FFFFFF" else null)
-            previewBox.alpha = (bgOpacity.coerceAtLeast(25) / 100f)
-            prevGreet.setTextColor(Color.parseColor(textCol))
-            prevClock.setTextColor(Color.parseColor(textCol))
-            prevDate.setTextColor(Color.parseColor(textCol))
-            prevTemp.setTextColor(Color.parseColor(textCol))
-            prevLoc.setTextColor(Color.parseColor(textCol))
+            prevClock.textSize = (szClock * 0.85f)
+            prevTemp.textSize = (szTemp * 0.85f)
+            prevDate.textSize = szDate.toFloat()
+            prevLunar.textSize = (szDate - 2).coerceAtLeast(9).toFloat()
 
-            prevClock.text = if (cbSec.isChecked) "11:16:45" else "11:16"
-            prevGreet.visibility = if (cbGreet.isChecked) View.VISIBLE else View.GONE
+            prevClock.text = if (cbSec.isChecked) "12:07:30" else "12:07"
             prevLunar.visibility = if (cbLunar.isChecked) View.VISIBLE else View.GONE
-            prevBatt.visibility = if (cbBatt.isChecked) View.VISIBLE else View.GONE
         }
 
-        spBg.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = updateLivePreview()
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        // Bảng chọn phối màu nền nhanh
+        widgetCard.addView(TextView(this).apply { text = "1. Bảng phối màu nền Widget (Chạm để chọn):"; textSize = 12f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#334155")); setPadding(0, dp(12), 0, dp(6)) })
+        val paletteRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val presets = listOf(
+            Triple("#6EC1F2", "#3B82F6", "#0F172A"),
+            Triple("#FB923C", "#DB2777", "#FFFFFF"),
+            Triple("#10B981", "#065F46", "#FFFFFF"),
+            Triple("#8B5CF6", "#312E81", "#FFFFFF"),
+            Triple("#0F172A", "#020617", "#FFFFFF"),
+            Triple("#FFFFFF", "#E2E8F0", "#0F172A"),
+            Triple("#FDE047", "#F59E0B", "#0F172A")
+        )
+        presets.forEach { (c1, c2, tc) ->
+            val swatch = View(this).apply {
+                background = gradientBg(c1, c2, 18, 100, "#CBD5E1")
+                setOnClickListener {
+                    selBg1 = c1; selBg2 = c2
+                    selColClock = tc; selColTemp = tc; selColDate = tc
+                    refreshPreview()
+                }
+            }
+            paletteRow.addView(swatch, LinearLayout.LayoutParams(dp(34), dp(34)).apply { setMargins(0, 0, dp(8), 0) })
         }
-        sbOp.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar?, prog: Int, fromUser: Boolean) {
-                bgOpacity = prog.coerceAtLeast(15); lblOp.text = "Độ đậm nền: $bgOpacity%"; updateLivePreview()
-            }
-            override fun onStartTrackingTouch(s: SeekBar?) {}
-            override fun onStopTrackingTouch(s: SeekBar?) {}
-        })
-        sbRad.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar?, prog: Int, fromUser: Boolean) {
-                bgRadius = prog; lblRad.text = "Bo góc Widget: ${bgRadius}dp"; updateLivePreview()
-            }
-            override fun onStartTrackingTouch(s: SeekBar?) {}
-            override fun onStopTrackingTouch(s: SeekBar?) {}
-        })
-        sbClock.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar?, prog: Int, fromUser: Boolean) {
-                clockSp = prog.coerceAtLeast(30); lblClock.text = "Cỡ số đồng hồ: ${clockSp}sp"
-            }
-            override fun onStartTrackingTouch(s: SeekBar?) {}
-            override fun onStopTrackingTouch(s: SeekBar?) {}
-        })
-        listOf(cb24h, cbSec, cbGreet, cbLunar, cbBatt, cbWeek, cbBorder).forEach {
-            it.setOnCheckedChangeListener { _, _ -> updateLivePreview() }
-        }
-        updateLivePreview()
+        widgetCard.addView(paletteRow)
 
-        // Vị trí thời tiết
+        val colorNames = arrayOf("Đen than", "Trắng sáng", "Vàng rực", "Xanh dương", "Đỏ cam", "Xanh ngọc")
+        val colorHexes = arrayOf("#0F172A", "#FFFFFF", "#FDE047", "#1D4ED8", "#EA580C", "#059669")
+
+        fun createColorRow(title: String, initialHex: String, onPick: (String) -> Unit): LinearLayout {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(6), 0, dp(2)) }
+            row.addView(TextView(this).apply { text = title; textSize = 12f; setTextColor(Color.parseColor("#475569")) }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            val sp = Spinner(this).apply {
+                adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, colorNames)
+                setSelection(colorHexes.indexOf(initialHex).coerceAtLeast(0))
+                onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                    override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p3: Long) { onPick(colorHexes[pos]); refreshPreview() }
+                    override fun onNothingSelected(p0: AdapterView<*>?) {}
+                }
+            }
+            row.addView(sp, LinearLayout.LayoutParams(dp(145), LinearLayout.LayoutParams.WRAP_CONTENT))
+            return row
+        }
+
+        widgetCard.addView(createColorRow("Màu chữ Giờ (Đồng hồ):", selColClock) { selColClock = it })
+        widgetCard.addView(createColorRow("Màu chữ Nhiệt độ (°C):", selColTemp) { selColTemp = it })
+        widgetCard.addView(createColorRow("Màu chữ Ngày Tháng & Âm:", selColDate) { selColDate = it })
+
+        fun addSlider(labelPrefix: String, unit: String, minVal: Int, maxVal: Int, curVal: Int, onVal: (Int) -> Unit) {
+            val lbl = TextView(this).apply {
+                text = "$labelPrefix: $curVal$unit"; textSize = 12f; setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor("#334155")); setPadding(0, dp(8), 0, 0)
+            }
+            val sb = SeekBar(this).apply {
+                max = maxVal - minVal
+                progress = curVal - minVal
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(s: SeekBar?, prog: Int, fromUser: Boolean) {
+                        val realV = prog + minVal
+                        lbl.text = "$labelPrefix: $realV$unit"
+                        onVal(realV)
+                        refreshPreview()
+                    }
+                    override fun onStartTrackingTouch(s: SeekBar?) {}
+                    override fun onStopTrackingTouch(s: SeekBar?) {}
+                })
+            }
+            widgetCard.addView(lbl)
+            widgetCard.addView(sb)
+        }
+
+        addSlider("Độ đậm / Trong suốt nền", "%", 0, 100, bgOpacity) { bgOpacity = it }
+        addSlider("Độ bo góc Widget", "dp", 0, 40, bgRadius) { bgRadius = it }
+        addSlider("Cỡ chữ Giờ (Đồng hồ)", "sp", 24, 68, szClock) { szClock = it }
+        addSlider("Cỡ chữ Nhiệt độ (°C)", "sp", 16, 48, szTemp) { szTemp = it }
+        addSlider("Cỡ chữ Ngày Tháng Năm & Âm", "sp", 9, 20, szDate) { szDate = it }
+
+        listOf(cbBorder, cbSec, cbLunar).forEach {
+            it.setOnCheckedChangeListener { _, _ -> refreshPreview() }
+            widgetCard.addView(it)
+        }
+        refreshPreview()
+
         widgetCard.addView(TextView(this).apply {
             text = "📍 Vị trí cập nhật thời tiết"; textSize = 13f; setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#0F172A")); setPadding(0, dp(12), 0, dp(6))
+            setTextColor(Color.parseColor("#0F172A")); setPadding(0, dp(10), 0, dp(6))
         })
         val edName = styledInput("Tên địa điểm", p.getString("name", "Nênh") ?: "Nênh")
         val locCoordRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, dp(12)) }
@@ -1015,46 +920,228 @@ class MainActivity : Activity() {
         widgetCard.addView(locCoordRow)
 
         val btnSave = TextView(this).apply {
-            text = "LƯU CẤU HÌNH & CẬP NHẬT WIDGET"
+            text = "LƯU TÙY CHỈNH & CẬP NHẬT WIDGET"
             textSize = 13.5f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-            background = gradientBg("#4F46E5", "#2563EB", 14)
-            setPadding(dp(16), dp(13), dp(16), dp(13))
+            background = gradientBg("#4F46E5", "#2563EB", 14); setPadding(dp(16), dp(13), dp(16), dp(13))
             setOnClickListener {
                 val locName = edName.text.toString().ifBlank { "Nênh" }
                 p.edit()
-                    .putString("w_bg", bgKeys[spBg.selectedItemPosition])
-                    .putInt("w_bgop", bgOpacity)
-                    .putInt("w_radius", bgRadius)
-                    .putInt("w_clock", clockSp)
-                    .putBoolean("w_24h", cb24h.isChecked)
-                    .putBoolean("show_sec", cbSec.isChecked)
-                    .putBoolean("w_greet", cbGreet.isChecked)
-                    .putBoolean("show_lunar", cbLunar.isChecked)
-                    .putBoolean("w_batt", cbBatt.isChecked)
-                    .putBoolean("w_week", cbWeek.isChecked)
-                    .putBoolean("w_border", cbBorder.isChecked)
-                    .putString("name", locName)
-                    .putString("lat", edLat.text.toString())
-                    .putString("lon", edLon.text.toString())
+                    .putString("w_bg1", selBg1).putString("w_bg2", selBg2)
+                    .putString("w_col_clock", selColClock).putString("w_col_temp", selColTemp).putString("w_col_date", selColDate)
+                    .putInt("w_bgop", bgOpacity).putInt("w_radius", bgRadius)
+                    .putInt("w_clock", szClock).putInt("w_temp", szTemp).putInt("w_date", szDate)
+                    .putBoolean("w_border", cbBorder.isChecked).putBoolean("show_sec", cbSec.isChecked).putBoolean("show_lunar", cbLunar.isChecked)
+                    .putString("name", locName).putString("lat", edLat.text.toString()).putString("lon", edLon.text.toString())
                     .apply()
 
                 headerSubTitle.text = "📍 $locName • Lịch Âm & Phong Thủy"
                 for (cls in listOf(Widget4x2::class.java, Widget4x3::class.java)) {
                     sendBroadcast(Intent(this@MainActivity, cls).setAction(BaseWidget.ACTION_REFRESH))
                 }
-                Toast.makeText(this@MainActivity, "✅ Đã lưu cấu hình & cập nhật Widget thành công!", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@MainActivity, "✅ Đã lưu toàn bộ phối màu & cập nhật Widget!", Toast.LENGTH_LONG).show()
             }
         }
         widgetCard.addView(btnSave)
         container.addView(widgetCard)
 
-        // ---------- 4. TEXT BẢN QUYỀN ----------
+        // ---------- 2. CARD LỌC NGÀY CƯỚI HỎI / ĐẠI SỰ THEO TUỔI ----------
+        val wedCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = roundBg("#FFFFFF", 22, "#E2E8F0"); setPadding(dp(16), dp(16), dp(16), dp(16))
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, dp(14), 0, dp(14)) }
+        }
+        wedCard.addView(TextView(this).apply { text = "💍 Chọn Ngày Cưới Hỏi, Khai Trương & Động Thổ"; textSize = 15.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#9F1239")) })
+        wedCard.addView(TextView(this).apply { text = "Tự động lọc ngày Hoàng Đạo trong tháng, loại bỏ Nguyệt Kỵ & tuổi xung khắc."; textSize = 11.5f; setTextColor(Color.parseColor("#64748B")); setPadding(0, dp(2), 0, dp(10)) })
+
+        val wedInputs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dp(10)) }
+        val spPurpose = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, arrayOf("💍 Cưới hỏi", "🏪 Khai trương", "🏠 Động thổ", "✈️ Xuất hành"))
+        }
+        val edWedBorn = styledInput("Năm sinh (1996)", "1996", isNumber = true, centerText = true)
+        wedInputs.addView(spPurpose, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.2f).apply { setMargins(0, 0, dp(8), 0) })
+        wedInputs.addView(edWedBorn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        wedCard.addView(wedInputs)
+
+        val wedResultBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val btnFilterWed = TextView(this).apply {
+            text = "✨ LỌC NGÀY ĐẸP TRONG THÁNG $selMonth/$selYear"
+            textSize = 12.5f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            background = gradientBg("#E11D48", "#BE123C", 12); setPadding(dp(14), dp(11), dp(14), dp(11))
+            setOnClickListener {
+                wedResultBox.removeAllViews()
+                val bornY = edWedBorn.text.toString().toIntOrNull() ?: 1996
+                val userChi = (bornY + 8) % 12
+                val xungChi = (userChi + 6) % 12
+                val c = Calendar.getInstance().apply { set(selYear, selMonth - 1, 1) }
+                var count = 0
+                for (d in 1..c.getActualMaximum(Calendar.DAY_OF_MONTH)) {
+                    val info = analyzeDate(d, selMonth, selYear)
+                    val l = Lunar.convert(d, selMonth, selYear)
+                    val isKy = l.day in listOf(5, 14, 23, 3, 7, 13, 18, 22, 27)
+                    if (info.isHoangDao && !isKy && info.chiDayIdx != xungChi && count < 6) {
+                        count++
+                        val item = LinearLayout(this@MainActivity).apply {
+                            orientation = LinearLayout.VERTICAL; background = roundBg("#FFF1F2", 12, "#FECDD3"); setPadding(dp(12), dp(10), dp(12), dp(10))
+                        }.apply {
+                            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, dp(8), 0, 0) }
+                        }
+                        item.addView(TextView(this@MainActivity).apply {
+                            text = "✅ Dương $d/$selMonth/$selYear (Âm ${l.day}/${l.month}) • Ngày ${info.canChiDay}"
+                            textSize = 12.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#881337"))
+                        })
+                        item.addView(TextView(this@MainActivity).apply {
+                            text = "${info.truc} • Cung ${info.lucDieu} • Giờ đẹp: ${info.gioHoangDao.take(36)}..."
+                            textSize = 11f; setTextColor(Color.parseColor("#475569")); setPadding(0, dp(2), 0, 0)
+                        })
+                        wedResultBox.addView(item)
+                    }
+                }
+            }
+        }
+        wedCard.addView(btnFilterWed)
+        wedCard.addView(wedResultBox)
+        container.addView(wedCard)
+
+        // ---------- 3. CARD XEM TUỔI TƯƠNG HỢP & XUNG KHẮC ----------
+        val compCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = roundBg("#FFFFFF", 22, "#E2E8F0"); setPadding(dp(16), dp(16), dp(16), dp(16))
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(14)) }
+        }
+        compCard.addView(TextView(this).apply { text = "☯️ Xem Tuổi Tương Hợp & Xung Khắc"; textSize = 15.5f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#1E1B4B")) })
+        val compRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, dp(10)) }
+        val edY1 = styledInput("Năm Người 1 (1993)", "1993", isNumber = true, centerText = true)
+        val edY2 = styledInput("Năm Người 2 (1996)", "1996", isNumber = true, centerText = true)
+        compRow.addView(edY1, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, 0, dp(8), 0) })
+        compRow.addView(edY2, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        compCard.addView(compRow)
+
+        val compResTv = TextView(this).apply {
+            text = "Nhập năm sinh 2 người để xem điểm tương hợp Tam Hợp, Lục Hợp & Ngũ Hành."
+            textSize = 12.5f; setTextColor(Color.parseColor("#1E293B")); background = roundBg("#F8FAFC", 12, "#CBD5E1"); setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        val btnComp = TextView(this).apply {
+            text = "☯️ PHÂN TÍCH ĐỘ HỢP KHẮC"; textSize = 12.5f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            background = roundBg("#1E293B", 12); setPadding(dp(14), dp(11), dp(14), dp(11))
+            setOnClickListener {
+                val y1 = edY1.text.toString().toIntOrNull() ?: 1993
+                val y2 = edY2.text.toString().toIntOrNull() ?: 1996
+                val chi1 = (y1 + 8) % 12; val chi2 = (y2 + 8) % 12
+                val cc1 = "${CAN[(y1 + 6) % 10]} ${CHI[chi1]}"
+                val cc2 = "${CAN[(y2 + 6) % 10]} ${CHI[chi2]}"
+                val diff = abs(chi1 - chi2)
+                var score = 65
+                val rel = when {
+                    diff == 4 || diff == 8 -> { score += 25; "🌟 Tam Hợp (Rất tốt, hỗ trợ nhau phát triển)" }
+                    (chi1 + chi2) % 12 == 1 -> { score += 20; "💖 Lục Hợp (Quý nhân tương trợ, hòa thuận)" }
+                    diff == 6 -> { score -= 25; "⚠️ Lục Xung / Tứ Hành Xung (Cần nhường nhịn)" }
+                    else -> "⚖️ Bình hòa (Không hợp không xung)"
+                }
+                compResTv.text = "👨 $y1 ($cc1)  &  👩 $y2 ($cc2)\n• Điểm tương hợp: $score/100 điểm\n• Địa Chi: $rel"
+            }
+        }
+        compCard.addView(btnComp, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(10)) })
+        compCard.addView(compResTv)
+        container.addView(compCard)
+
+        // ---------- 4. CARD TÍNH TUỔI & VIỆC CẦN LÀM ----------
+        val extraCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = roundBg("#FFFFFF", 22, "#E2E8F0"); setPadding(dp(16), dp(16), dp(16), dp(16))
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(14)) }
+        }
+        extraCard.addView(TextView(this).apply { text = "🎂 Tính Tuổi & 📝 Việc Cần Làm"; textSize = 15f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#0F172A")) })
+
+        val ageRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, dp(8)) }
+        val edBirthY = styledInput("Năm sinh (1993)", "1993", isNumber = true, centerText = true)
+        val tvAgeOut = TextView(this).apply { text = "1993: Quý Dậu"; textSize = 12.5f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(Color.parseColor("#4F46E5")) }
+        val btnCalcAge = TextView(this).apply {
+            text = "Tính tuổi"; textSize = 12f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = roundBg("#1E293B", 10); setPadding(dp(12), dp(10), dp(12), dp(10))
+            setOnClickListener {
+                val by = edBirthY.text.toString().toIntOrNull() ?: 1993
+                val age = Calendar.getInstance().get(Calendar.YEAR) - by
+                tvAgeOut.text = "$age tuổi (${CAN[(by + 6) % 10]} ${CHI[(by + 8) % 12]})"
+            }
+        }
+        ageRow.addView(edBirthY, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, 0, dp(8), 0) })
+        ageRow.addView(btnCalcAge)
+        extraCard.addView(ageRow)
+        extraCard.addView(tvAgeOut)
+
+        val todoRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(12), 0, dp(8)) }
+        val edTodo = styledInput("Thêm việc cần làm hôm nay...", "")
+        val todoListBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        fun loadTodos(): MutableList<String> {
+            val arr = JSONArray(p.getString("user_todos", "[\"Kiểm tra lịch công tác tuần mới\"]") ?: "[]")
+            return MutableList(arr.length()) { arr.getString(it) }
+        }
+        fun refreshTodos() {
+            todoListBox.removeAllViews()
+            val list = loadTodos()
+            list.forEachIndexed { idx, txt ->
+                val r = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = roundBg("#F8FAFC", 10, "#E2E8F0"); setPadding(dp(10), dp(8), dp(10), dp(8))
+                }.apply {
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, dp(6)) }
+                }
+                r.addView(TextView(this).apply { text = "• $txt"; textSize = 12f; setTextColor(Color.parseColor("#1E293B")) }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                r.addView(TextView(this).apply {
+                    text = "✕"; textSize = 13f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#EF4444")); setPadding(dp(8), 0, dp(4), 0)
+                    setOnClickListener {
+                        val u = loadTodos(); u.removeAt(idx)
+                        p.edit().putString("user_todos", JSONArray(u).toString()).apply(); refreshTodos()
+                    }
+                })
+                todoListBox.addView(r)
+            }
+        }
+        val btnAddTodo = TextView(this).apply {
+            text = "+ Thêm"; textSize = 12f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = roundBg("#4F46E5", 10); setPadding(dp(14), dp(10), dp(14), dp(10))
+            setOnClickListener {
+                val t = edTodo.text.toString().trim()
+                if (t.isNotEmpty()) {
+                    val u = loadTodos(); u.add(0, t)
+                    p.edit().putString("user_todos", JSONArray(u).toString()).apply(); edTodo.text.clear(); refreshTodos()
+                }
+            }
+        }
+        todoRow.addView(edTodo, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, 0, dp(8), 0) })
+        todoRow.addView(btnAddTodo)
+        extraCard.addView(todoRow)
+        extraCard.addView(todoListBox)
+        refreshTodos()
+        container.addView(extraCard)
+
+        // ---------- 5. CARD VĂN KHẤN CỔ TRUYỀN ----------
+        val prayerCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = roundBg("#FFFFFF", 22, "#E2E8F0"); setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+        prayerCard.addView(TextView(this).apply { text = "🙏 Văn Khấn Cổ Truyền (Offline)"; textSize = 15f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#92400E")) })
+        val spPrayer = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, arrayOf("Văn khấn Mùng 1 & Ngày Rằm", "Văn khấn Thần Tài - Thổ Địa", "Văn khấn Động Thổ / Xây Nhà"))
+        }
+        val tvPrayerBody = TextView(this).apply {
+            textSize = 12f; setTextColor(Color.parseColor("#334155")); background = roundBg("#FFFBEB", 12, "#FDE68A"); setPadding(dp(12), dp(12), dp(12), dp(12))
+            setLineSpacing(dp(3).toFloat(), 1f)
+        }
+        val prayers = arrayOf(
+            "Nam mô A Di Đà Phật! (3 lần)\nCon lạy chín phương Trời, mười phương Chư Phật.\nCon kính lạy Hoàng thiên, Hậu thổ chư vị Tôn thần.\nCon kính lạy ngài Bản cảnh Thành hoàng, ngài Bản xứ Thổ địa, ngài Bản gia Táo quân.\nHôm nay là ngày Rằm / Mùng Một, tín chủ con thành tâm sửa biện hương hoa lễ vật dâng lên trước án, cầu xin phù hộ độ trì cho toàn gia bình an, vạn sự hanh thông.\nNam mô A Di Đà Phật! (3 lần)",
+            "Nam mô A Di Đà Phật! (3 lần)\nCon kính lạy ngài Hoàng Thiên Hậu Thổ chư vị Tôn thần.\nCon kính lạy ngài Đông Trù Tư mệnh Táo phủ Thần quân.\nCon kính lạy Thần Tài vị tiền.\nTín chủ con thành tâm sửa biện hương hoa lễ vật kính mời ngài Thần Tài tiền vị giáng lâm trước án, chứng giám lòng thành, phù trì gia đạo hưng long, lộc tài vượng tiến.\nNam mô A Di Đà Phật! (3 lần)",
+            "Nam mô A Di Đà Phật! (3 lần)\nCon kính lạy Quan Đương niên hành khiển, ngài Bản cảnh Thành hoàng, các ngài Thổ địa, Táo quân, Long mạch Tôn thần.\nHôm nay chọn được ngày lành tháng tốt, tín chủ con thành tâm sắm lễ kính cáo chư vị linh thần, cúi mong soi xét và cho phép được động thổ khởi công thuận lợi, bình an.\nNam mô A Di Đà Phật! (3 lần)"
+        )
+        spPrayer.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p3: Long) { tvPrayerBody.text = prayers[pos] }
+            override fun onNothingSelected(p0: AdapterView<*>?) {}
+        }
+        prayerCard.addView(spPrayer)
+        prayerCard.addView(tvPrayerBody)
+        container.addView(prayerCard)
+
+        // ---------- 6. TEXT BẢN QUYỀN ----------
         val footer = TextView(this).apply {
-            text = "Hôm nay: $selDay/$selMonth/$selYear\nThiết kế bởi Mã Văn Sáng • Sáng • Bắc Ninh\nỨng dụng Lịch Âm • Zalo: 0868667203"
-            textSize = 12f
-            gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#64748B"))
-            setPadding(0, dp(16), 0, dp(8))
+            text = "Hôm nay: $selDay/$selMonth/$selYear\nThiết kế bởi Mã Văn Sáng • FB MãSáng • Bắc Ninh\nỨng dụng Lịch Âm • Zalo: 0868667203"
+            textSize = 12f; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#64748B")); setPadding(0, dp(16), 0, dp(8))
         }
         container.addView(footer)
 
