@@ -1050,7 +1050,7 @@ class MainActivity : Activity() {
 
         // ---------- 4. TEXT BẢN QUYỀN ----------
         val footer = TextView(this).apply {
-            text = "Hôm nay: $selDay/$selMonth/$selYear\nThiết kế bởi Mã Văn Sáng • Sáng • Bắc Ninh\nỨng dụng Lịch Âm • Zalo: 0983953127"
+            text = "Hôm nay: $selDay/$selMonth/$selYear\nThiết kế bởi Mã Văn Sáng • Sáng • Bắc Ninh\nỨng dụng Lịch Âm • Zalo: 0868667203"
             textSize = 12f
             gravity = Gravity.CENTER
             setTextColor(Color.parseColor("#64748B"))
