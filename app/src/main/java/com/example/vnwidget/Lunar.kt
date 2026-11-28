@@ -4,15 +4,16 @@ import kotlin.math.PI
 import kotlin.math.floor
 import kotlin.math.sin
 
-/** Thuật toán âm lịch Hồ Ngọc Đức (múi giờ UTC+7). */
+/** Thuật toán âm lịch Hồ Ngọc Đức (múi giờ UTC+7) + Đổi ngược Âm -> Dương chuẩn xác. */
 object Lunar {
     private const val TZ = 7.0
     val CAN = arrayOf("Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ", "Canh", "Tân", "Nhâm", "Quý")
     val CHI = arrayOf("Tý", "Sửu", "Dần", "Mão", "Thìn", "Tỵ", "Ngọ", "Mùi", "Thân", "Dậu", "Tuất", "Hợi")
 
     data class Result(val day: Int, val month: Int, val year: Int, val leap: Boolean)
+    data class Solar(val day: Int, val month: Int, val year: Int)
 
-    private fun jd(dd: Int, mm: Int, yy: Int): Int {
+    fun jd(dd: Int, mm: Int, yy: Int): Int {
         val a = (14 - mm) / 12
         val y = yy + 4800 - a
         val m = mm + 12 * a - 3
@@ -21,14 +22,17 @@ object Lunar {
         return j
     }
 
-    private fun jdToDate(j: Int): Triple<Int, Int, Int> {
-        val a: Int; val b: Int; val c: Int
-        if (j > 2299160) {
-            a = j + 32044
+    fun jdToDate(jd: Int): Solar {
+        val a: Int
+        val b: Int
+        val c: Int
+        if (jd > 2299160) {
+            a = jd + 32044
             b = (4 * a + 3) / 146097
             c = a - (b * 146097) / 4
         } else {
-            b = 0; c = j + 32082
+            b = 0
+            c = jd + 32082
         }
         val d = (4 * c + 3) / 1461
         val e = c - (1461 * d) / 4
@@ -36,7 +40,7 @@ object Lunar {
         val day = e - (153 * m + 2) / 5 + 1
         val month = m + 3 - 12 * (m / 10)
         val year = b * 100 + d - 4800 + (m / 10)
-        return Triple(day, month, year)
+        return Solar(day, month, year)
     }
 
     private fun newMoon(k: Int): Int {
@@ -112,25 +116,30 @@ object Lunar {
         return Result(lunarDay, lunarMonth, lunarYear, leap)
     }
 
-    fun toSolar(lunarDay: Int, lunarMonth: Int, lunarYear: Int, lunarLeap: Boolean = false): Triple<Int, Int, Int> {
-        val a11: Int; val b11: Int
+    fun toSolar(lunarDay: Int, lunarMonth: Int, lunarYear: Int, leap: Boolean = false): Solar {
+        val a11: Int
+        val b11: Int
         if (lunarMonth < 11) {
-            a11 = month11(lunarYear - 1); b11 = month11(lunarYear)
+            a11 = month11(lunarYear - 1)
+            b11 = month11(lunarYear)
         } else {
-            a11 = month11(lunarYear); b11 = month11(lunarYear + 1)
+            a11 = month11(lunarYear)
+            b11 = month11(lunarYear + 1)
         }
+        val k = floor(0.5 + (a11 - 2415021.076998695) / 29.530588853).toInt()
         var off = lunarMonth - 11
         if (off < 0) off += 12
         if (b11 - a11 > 365) {
             val leapOff = leapOffset(a11)
             var leapMonth = leapOff - 2
             if (leapMonth < 0) leapMonth += 12
-            if (lunarLeap && lunarMonth != leapMonth) return Triple(0, 0, 0)
-            else if (lunarLeap || off >= leapOff) off += 1
+            if (leap && lunarMonth != leapMonth) return Solar(0, 0, 0)
+            if (leap || off >= leapOff) off += 1
         }
-        val k = floor(0.5 + (a11 - 2415021.076998695) / 29.530588853).toInt()
-        return jdToDate(newMoon(k + off) + lunarDay - 1)
+        val monthStart = newMoon(k + off)
+        return jdToDate(monthStart + lunarDay - 1)
     }
 
     fun yearCanChi(lunarYear: Int) = "${CAN[(lunarYear + 6) % 10]} ${CHI[(lunarYear + 8) % 12]}"
+    fun dayCanChi(jdn: Int) = "${CAN[(jdn + 9) % 10]} ${CHI[(jdn + 1) % 12]}"
 }

@@ -28,7 +28,7 @@
         <receiver
             android:name=".Widget4x2"
             android:exported="true"
-            android:label="Lịch Việt • Đồng hồ & Thời tiết 4x2">
+            android:label="Lịch Việt • Đồng hồ &amp; Thời tiết 4x2">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.example.vnwidget.REFRESH" />
@@ -44,7 +44,7 @@
         <receiver
             android:name=".Widget4x3"
             android:exported="true"
-            android:label="Lịch Việt • Vạn Niên & Dự báo 4x3">
+            android:label="Lịch Việt • Vạn Niên &amp; Dự báo 4x3">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.example.vnwidget.REFRESH" />

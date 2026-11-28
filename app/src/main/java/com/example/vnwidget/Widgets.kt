@@ -15,7 +15,7 @@ open class BaseWidget : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         when (intent.action) {
-            Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED ->
+            Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_SET, Intent.ACTION_TIMEZONE_CHANGED ->
                 Renderer.updateAll(context)
             AppWidgetManager.ACTION_APPWIDGET_UPDATE, ACTION_REFRESH -> {
                 val force = intent.action == ACTION_REFRESH
