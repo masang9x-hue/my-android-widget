@@ -1,0 +1,33 @@
+package com.example.vnwidget
+
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.Context
+import android.content.Intent
+
+open class BaseWidget : AppWidgetProvider() {
+    companion object { const val ACTION_REFRESH = "com.example.vnwidget.REFRESH" }
+
+    override fun onUpdate(context: Context, m: AppWidgetManager, ids: IntArray) {
+        Renderer.updateAll(context)
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED ->
+                Renderer.updateAll(context)
+            AppWidgetManager.ACTION_APPWIDGET_UPDATE, ACTION_REFRESH -> {
+                val force = intent.action == ACTION_REFRESH
+                val pr = goAsync()
+                Thread {
+                    try { Weather.fetch(context, force) } catch (_: Exception) {}
+                    try { Renderer.updateAll(context) } finally { pr.finish() }
+                }.start()
+            }
+        }
+    }
+}
+
+class Widget4x2 : BaseWidget()
+class Widget4x3 : BaseWidget()
