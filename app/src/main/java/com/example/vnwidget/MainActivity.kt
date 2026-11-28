@@ -22,9 +22,10 @@ class MainActivity : Activity() {
         p = getSharedPreferences(Weather.PREFS, Context.MODE_PRIVATE)
 
         val sv = ScrollView(this)
-        root = LinearLayout(this).orientation = LinearLayout.VERTICAL
-        root.orientation = LinearLayout.VERTICAL
-        root.setPadding(dp(16), dp(24), dp(16), dp(32))
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(24), dp(16), dp(32))
+        }
         sv.addView(root)
 
         renderHeader()
@@ -32,6 +33,7 @@ class MainActivity : Activity() {
         renderLunarLookupSection()
         renderAgeCalculatorSection()
         renderWidgetSettingsSection()
+        renderFooter() // Thêm phần bản quyền ở đây
 
         setContentView(sv)
     }
@@ -40,7 +42,7 @@ class MainActivity : Activity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(16))
-            setBackgroundColor(0xFFF3F4F6.toInt()) // Card background style
+            setBackgroundColor(0xFFF3F4F6.toInt())
         }
         val params = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -115,7 +117,6 @@ class MainActivity : Activity() {
 
     private fun renderLunarLookupSection() {
         val card = addCard("Tra cứu Lịch Âm")
-        val row = LinearLayout(this).orientation = LinearLayout.HORIZONTAL
         val edD = EditText(this).apply { hint = "Ngày"; inputType = InputType.TYPE_CLASS_NUMBER; setText("28") }
         val edM = EditText(this).apply { hint = "Tháng"; inputType = InputType.TYPE_CLASS_NUMBER; setText("11") }
         val edY = EditText(this).apply { hint = "Năm"; inputType = InputType.TYPE_CLASS_NUMBER; setText("2026") }
@@ -202,5 +203,16 @@ class MainActivity : Activity() {
             }
         }
         card.addView(saveBtn)
+    }
+
+    private fun renderFooter() {
+        val footer = TextView(this).apply {
+            text = "Hôm nay: 28/11/2026\nThiết kế bởi Mã Văn Sáng • Sáng • Bắc Ninh\nỨng dụng Lịch Âm • Zalo: 0868667203"
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF6B7280.toInt())
+            setPadding(0, dp(16), 0, dp(8))
+        }
+        root.addView(footer)
     }
 }
