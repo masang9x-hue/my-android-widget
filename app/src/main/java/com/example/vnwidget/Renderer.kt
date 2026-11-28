@@ -32,9 +32,25 @@ object Renderer {
         }
     }
 
-    private fun launch(c: Context, pkg: String, fallback: Intent?): Intent? {
-        val i = c.packageManager.getLaunchIntentForPackage(pkg) ?: fallback
-        return i?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+   private fun launch(c: Context, pkg: String, fallback: Intent?): Intent? {
+        val pm = c.packageManager
+        pm.getLaunchIntentForPackage(pkg)?.let { return it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        val names = when (pkg) {
+        PKG_CLOCK -> listOf("clock", "đồng hồ")
+        PKG_WEATHER -> listOf("weather", "thời tiết")
+        else -> listOf("calendar", "lịch")
+        }
+        val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val found = pm.queryIntentActivities(main, 0).firstOrNull { ri ->
+        val p = ri.activityInfo.packageName
+        (p.startsWith("com.sec") || p.startsWith("com.samsung")) &&
+            names.any { ri.loadLabel(pm).toString().lowercase().contains(it) }
+        }
+        if (found != null) return Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        .setClassName(found.activityInfo.packageName, found.activityInfo.name)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return fallback?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+}
     }
 
     private fun pi(c: Context, code: Int, i: Intent?): PendingIntent? =
