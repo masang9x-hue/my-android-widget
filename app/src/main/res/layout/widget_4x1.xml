@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/bg_img" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="horizontal" android:gravity="center_vertical" android:paddingLeft="14dp" android:paddingRight="14dp">
+        <LinearLayout android:id="@+id/clock_area" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical">
+            <TextClock android:id="@+id/clock" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:format12Hour="HH:mm" android:format24Hour="HH:mm"
+                android:textSize="34sp" android:textColor="#0F172A" android:textStyle="bold" android:includeFontPadding="false" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/date_area" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:orientation="vertical" android:layout_marginLeft="12dp">
+            <TextView android:id="@+id/date" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="#0F172A" android:maxLines="1" android:text="" android:textStyle="bold"/>
+            <TextView android:id="@+id/lunar" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="10sp" android:textColor="#475569" android:maxLines="1" android:text="" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/weather_area" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView android:id="@+id/w_icon" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="20sp" android:textColor="#0F172A" android:maxLines="1" android:text="" />
+            <TextView android:id="@+id/w_temp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="28sp" android:textColor="#0F172A" android:maxLines="1" android:text="" android:textStyle="bold" android:layout_marginLeft="4dp"/>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
