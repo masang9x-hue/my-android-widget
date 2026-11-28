@@ -10,8 +10,8 @@
     </queries>
 
     <application
-        android:label="Lịch Việt Vạn Niên"
-        android:icon="@android:drawable/ic_menu_today"
+        android:label="@string/app_name"
+        android:icon="@drawable/ic_launcher_vannien"
         android:allowBackup="true"
         android:supportsRtl="true">
 
