@@ -21,6 +21,24 @@ object Lunar {
         return j
     }
 
+    private fun jdToDate(j: Int): Triple<Int, Int, Int> {
+        val a: Int; val b: Int; val c: Int
+        if (j > 2299160) {
+            a = j + 32044
+            b = (4 * a + 3) / 146097
+            c = a - (b * 146097) / 4
+        } else {
+            b = 0; c = j + 32082
+        }
+        val d = (4 * c + 3) / 1461
+        val e = c - (1461 * d) / 4
+        val m = (5 * e + 2) / 153
+        val day = e - (153 * m + 2) / 5 + 1
+        val month = m + 3 - 12 * (m / 10)
+        val year = b * 100 + d - 4800 + (m / 10)
+        return Triple(day, month, year)
+    }
+
     private fun newMoon(k: Int): Int {
         val t = k / 1236.85; val t2 = t * t; val t3 = t2 * t; val dr = PI / 180
         var jd1 = 2415020.75933 + 29.53058868 * k + 0.0001178 * t2 - 0.000000155 * t3
@@ -92,6 +110,26 @@ object Lunar {
         if (lunarMonth > 12) lunarMonth -= 12
         if (lunarMonth >= 11 && diff < 4) lunarYear -= 1
         return Result(lunarDay, lunarMonth, lunarYear, leap)
+    }
+
+    fun toSolar(lunarDay: Int, lunarMonth: Int, lunarYear: Int, lunarLeap: Boolean = false): Triple<Int, Int, Int> {
+        val a11: Int; val b11: Int
+        if (lunarMonth < 11) {
+            a11 = month11(lunarYear - 1); b11 = month11(lunarYear)
+        } else {
+            a11 = month11(lunarYear); b11 = month11(lunarYear + 1)
+        }
+        var off = lunarMonth - 11
+        if (off < 0) off += 12
+        if (b11 - a11 > 365) {
+            val leapOff = leapOffset(a11)
+            var leapMonth = leapOff - 2
+            if (leapMonth < 0) leapMonth += 12
+            if (lunarLeap && lunarMonth != leapMonth) return Triple(0, 0, 0)
+            else if (lunarLeap || off >= leapOff) off += 1
+        }
+        val k = floor(0.5 + (a11 - 2415021.076998695) / 29.530588853).toInt()
+        return jdToDate(newMoon(k + off) + lunarDay - 1)
     }
 
     fun yearCanChi(lunarYear: Int) = "${CAN[(lunarYear + 6) % 10]} ${CHI[(lunarYear + 8) % 12]}"
