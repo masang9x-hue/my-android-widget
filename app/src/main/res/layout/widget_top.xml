@@ -19,8 +19,7 @@
             <TextView android:id="@+id/w_temp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="38sp" android:textColor="#0F172A" android:maxLines="1" android:text="" android:textStyle="bold" android:layout_marginLeft="6dp"/>
         </LinearLayout>
         <TextView android:id="@+id/w_desc" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="#0F172A" android:maxLines="1" android:text="" android:textStyle="bold"/>
-        <TextView android:id="@+id/w_loc" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="#475569" android:maxLines="1" android:text="" />
-        <TextView android:id="@+id/w_extra" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="10sp" android:textColor="#475569" android:maxLines="2" android:gravity="end" android:text="" />
+        <TextView android:id="@+id/w_loc" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="10.5sp" android:textColor="#475569" android:maxLines="3" android:gravity="end" android:text="" />
         <TextView android:id="@+id/battery" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="#047857" android:maxLines="1" android:text="" android:textStyle="bold" android:layout_marginTop="4dp" android:background="@drawable/bg_chip_batt" android:paddingLeft="8dp" android:paddingRight="8dp" android:paddingTop="2dp" android:paddingBottom="2dp"/>
     </LinearLayout>
 </LinearLayout>
