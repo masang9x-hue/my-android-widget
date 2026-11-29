@@ -1,9 +1,13 @@
 package com.example.vnwidget
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -28,7 +32,8 @@ import java.time.temporal.ChronoUnit
 class ToolsTab(
     private val ui: Ui,
     private val monthProvider: () -> YearMonth,
-    private val onSaved: () -> Unit
+    private val onSaved: () -> Unit,
+    private val askPerms: (Array<String>, () -> Unit) -> Unit
 ) {
     private val ctx = ui.ctx
     private val prefs = ctx.getSharedPreferences(Weather.PREFS, Context.MODE_PRIVATE)
@@ -41,6 +46,7 @@ class ToolsTab(
     private val hexes = LinkedHashMap<String, EditText>()
     private val sliders = LinkedHashMap<String, Slider>()
     private val checks = LinkedHashMap<String, CheckBox>()
+    private val pickers = LinkedHashMap<String, Pair<Spinner, List<Pair<String, String>>>>()
     private val defaults = mapOf(
         "col_bg1" to "#6EC1F2", "col_bg2" to "#3B82F6",
         "col_clock" to "#0F172A", "col_temp" to "#0F172A", "col_date" to "#0F172A"
@@ -234,6 +240,10 @@ class ToolsTab(
         check(c, "show_extra", "Chỉ số thời tiết (ẩm, gió, UV, cảm giác)", true)
 
         ui.put(c, ui.tv("5. Vị trí thời tiết:", 12f, Pal.SUB, true), 12)
+        check(c, "auto_gps", "📍 Tự động lấy vị trí GPS để cập nhật thời tiết", false)
+        ui.put(c, ui.btn("📍 Lấy vị trí hiện tại ngay", Pal.GREEN) { fetchGps() }, 6)
+        ui.put(c, ui.btn("🛰️ Cho phép cập nhật vị trí nền (Luôn cho phép)", Pal.INDIGO_L, Pal.INDIGO) { askBackground() }, 6)
+        ui.put(c, ui.tv("Mẹo: chọn \"Luôn cho phép\" để widget tự đổi thời tiết khi bạn di chuyển. Nếu không cấp, vị trí sẽ được cập nhật mỗi khi bạn mở ứng dụng.", 10f, Pal.SUB), 4)
         nameEdit = ui.input(prefs.getString("name", "Nênh") ?: "Nênh", false)
         latEdit = ui.input(prefs.getString("lat", "21.2383") ?: "21.2383", false)
         lonEdit = ui.input(prefs.getString("lon", "106.1427") ?: "106.1427", false)
@@ -244,6 +254,12 @@ class ToolsTab(
         ll.addView(latEdit, ui.params(0, ui.WRAP, 1f, 0, 0, 0, 6))
         ll.addView(lonEdit, ui.params(0, ui.WRAP, 1f))
         ui.put(c, ll, 6)
+
+        ui.put(c, ui.tv("6. Ứng dụng mở khi chạm vào widget:", 12f, Pal.SUB, true), 12)
+        ui.put(c, ui.tv("Để \"Tự động\" là đúng cho hầu hết máy (Samsung, Xiaomi, Oppo, Realme, Vivo...). Nếu chạm mà mở sai ứng dụng, hãy chọn thủ công.", 10f, Pal.SUB), 2)
+        appPicker(c, "Chạm vào giờ → mở:", "app_clock")
+        appPicker(c, "Chạm vào thời tiết → mở:", "app_weather")
+        appPicker(c, "Chạm vào ngày tháng → mở:", "app_calendar")
 
         ui.put(c, ui.btn("LƯU TÙY CHỈNH & CẬP NHẬT WIDGET", Pal.INDIGO) { save() }, 14)
         ui.put(c, ui.tv("Sau khi lưu, nhấn giữ màn hình chính → Tiện ích → Lịch Vạn Niên để thêm widget.", 10f, Pal.SUB), 6)
@@ -258,14 +274,81 @@ class ToolsTab(
         ed.putString("name", nameEdit.text.toString().trim())
         ed.putString("lat", latEdit.text.toString().trim())
         ed.putString("lon", lonEdit.text.toString().trim())
+        ed.putLong("last", 0L)
+        for ((k, v) in pickers) {
+            val pos = v.first.selectedItemPosition
+            ed.putString(k, if (pos <= 0) "" else v.second[pos - 1].second)
+        }
         ed.apply()
         Renderer.updateAll(ctx)
-        val classes = listOf<Class<*>>(Widget4x3::class.java, Widget4x2::class.java, Widget4x1::class.java, Widget2x1::class.java)
-        for (cls in classes) {
-            ctx.sendBroadcast(Intent(ctx, cls).setAction(BaseWidget.ACTION_REFRESH))
-        }
+        BaseWidget.refreshAll(ctx)
         onSaved()
         ui.toast("✅ Đã lưu giao diện & cập nhật Widget!")
+    }
+
+    private fun appPicker(parent: LinearLayout, label: String, key: String) {
+        ui.put(parent, ui.tv(label, 12f, Pal.DARK, true), 8)
+        val apps = Links.launcherApps(ctx)
+        val names = ArrayList<String>()
+        names.add("Tự động (khuyên dùng)")
+        for (a in apps) names.add(a.first)
+        val sp = Spinner(ctx)
+        sp.adapter = ArrayAdapter(ctx, android.R.layout.simple_spinner_dropdown_item, names)
+        val cur = prefs.getString(key, "") ?: ""
+        val idx = apps.indexOfFirst { it.second == cur }
+        sp.setSelection(if (idx >= 0) idx + 1 else 0)
+        pickers[key] = Pair(sp, apps)
+        ui.put(parent, sp, 2)
+    }
+
+    // ======================================================= GPS
+    fun reloadLocation() {
+        nameEdit.setText(prefs.getString("name", "Nênh") ?: "Nênh")
+        latEdit.setText(prefs.getString("lat", "21.2383") ?: "21.2383")
+        lonEdit.setText(prefs.getString("lon", "106.1427") ?: "106.1427")
+    }
+
+    private fun fetchGps() {
+        val perms = arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+        askPerms(perms) {
+            if (!Gps.hasForeground(ctx)) {
+                ui.toast("Chưa được cấp quyền vị trí")
+            } else {
+                ui.toast("Đang lấy vị trí…")
+                Gps.current(ctx) { loc ->
+                    if (loc == null) {
+                        ui.toast("Không lấy được vị trí. Hãy bật Vị trí (GPS) trong cài đặt máy.")
+                    } else {
+                        Thread {
+                            Gps.applyLocation(ctx, loc, true)
+                            Handler(Looper.getMainLooper()).post {
+                                reloadLocation()
+                                Renderer.updateAll(ctx)
+                                BaseWidget.refreshAll(ctx)
+                                onSaved()
+                                ui.toast("✅ Đã cập nhật thời tiết theo vị trí hiện tại")
+                            }
+                        }.start()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun askBackground() {
+        val perms = arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+        askPerms(perms) {
+            if (!Gps.hasForeground(ctx)) {
+                ui.toast("Cần cấp quyền vị trí trước")
+            } else if (Build.VERSION.SDK_INT >= 29) {
+                askPerms(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION)) {
+                    if (Gps.hasBackground(ctx)) ui.toast("✅ Đã cho phép cập nhật vị trí nền")
+                    else ui.toast("Hãy vào Cài đặt > Ứng dụng > Lịch Vạn Niên > Quyền > Vị trí > chọn \"Luôn cho phép\"")
+                }
+            } else {
+                ui.toast("Thiết bị này không cần cấp quyền nền")
+            }
+        }
     }
 
     // ======================================================= CƯỚI HỎI

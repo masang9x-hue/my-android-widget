@@ -6,7 +6,17 @@ import android.content.Context
 import android.content.Intent
 
 open class BaseWidget : AppWidgetProvider() {
-    companion object { const val ACTION_REFRESH = "com.example.vnwidget.REFRESH" }
+    companion object {
+        const val ACTION_REFRESH = "com.example.vnwidget.REFRESH"
+
+        fun refreshAll(c: Context) {
+            val classes = listOf<Class<*>>(Widget4x3::class.java, Widget4x2::class.java,
+                Widget4x1::class.java, Widget2x1::class.java)
+            for (cls in classes) {
+                c.sendBroadcast(Intent(c, cls).setAction(ACTION_REFRESH))
+            }
+        }
+    }
 
     override fun onUpdate(context: Context, m: AppWidgetManager, ids: IntArray) {
         Renderer.updateAll(context)

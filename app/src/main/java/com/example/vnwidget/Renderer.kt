@@ -1,6 +1,5 @@
 package com.example.vnwidget
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -12,8 +11,6 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
-import android.net.Uri
-import android.provider.AlarmClock
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -21,9 +18,6 @@ import org.json.JSONObject
 import java.util.Calendar
 
 object Renderer {
-    private const val PKG_CLOCK = "com.sec.android.app.clockpackage"
-    private const val PKG_WEATHER = "com.sec.android.daemonapp"
-    private const val PKG_CAL = "com.samsung.android.calendar"
     private val DOW = arrayOf("", "Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy")
 
     val ACC_NAMES = listOf("Cam", "Đỏ", "Xanh lá", "Xanh dương", "Tím", "Hồng")
@@ -47,31 +41,6 @@ object Renderer {
             }
         }
     }
-
-    private fun launch(c: Context, pkg: String, fallback: Intent?): Intent? {
-        val pm = c.packageManager
-        pm.getLaunchIntentForPackage(pkg)?.let { return it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-        val names = when (pkg) {
-            PKG_CLOCK -> listOf("clock", "đồng hồ")
-            PKG_WEATHER -> listOf("weather", "thời tiết")
-            else -> listOf("calendar", "lịch")
-        }
-        val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val found = pm.queryIntentActivities(main, 0).firstOrNull { ri ->
-            val p = ri.activityInfo.packageName
-            (p.startsWith("com.sec") || p.startsWith("com.samsung")) &&
-                names.any { ri.loadLabel(pm).toString().lowercase().contains(it) }
-        }
-        if (found != null) {
-            return Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                .setClassName(found.activityInfo.packageName, found.activityInfo.name)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        return fallback?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-
-    private fun pi(c: Context, code: Int, i: Intent?): PendingIntent? =
-        i?.let { PendingIntent.getActivity(c, code, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
 
     private fun id(c: Context, name: String) = c.resources.getIdentifier(name, "id", c.packageName)
 
@@ -140,18 +109,16 @@ object Renderer {
         }
         v.setImageViewBitmap(R.id.bg_img, bg)
 
-        // ---- Deep links ----
-        val clockPi = pi(c, 1, launch(c, PKG_CLOCK, Intent(AlarmClock.ACTION_SHOW_ALARMS)))
-        val weatherPi = pi(c, 2, launch(c, PKG_WEATHER, Intent(Intent.ACTION_VIEW, Uri.parse("https://weather.com"))))
-        val calPi = pi(c, 3, launch(c, PKG_CAL,
-            Intent(Intent.ACTION_VIEW, Uri.parse("content://com.android.calendar/time/${now.timeInMillis}"))))
-        clockPi?.let { v.setOnClickPendingIntent(R.id.clock_area, it) }
-        weatherPi?.let { v.setOnClickPendingIntent(R.id.weather_area, it) }
-        calPi?.let {
+        // ---- Deep links (tự nhận ứng dụng mặc định của mọi hãng) ----
+        Links.pending(c, Links.CLOCK, 1)?.let { v.setOnClickPendingIntent(R.id.clock_area, it) }
+        Links.pending(c, Links.WEATHER, 2)?.let {
+            v.setOnClickPendingIntent(R.id.weather_area, it)
+            if (forecast) v.setOnClickPendingIntent(R.id.forecast_area, it)
+        }
+        Links.pending(c, Links.CAL, 3)?.let {
             v.setOnClickPendingIntent(R.id.date_area, it)
             v.setOnClickPendingIntent(R.id.week_area, it)
         }
-        if (forecast) weatherPi?.let { v.setOnClickPendingIntent(R.id.forecast_area, it) }
 
         // ---- Đồng hồ ----
         val f = if (p.getBoolean("h24", true)) "HH:mm" else "hh:mm"

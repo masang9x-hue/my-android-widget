@@ -2,6 +2,7 @@ package com.example.vnwidget
 
 import android.app.Activity
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
@@ -60,7 +61,7 @@ class MainActivity : Activity() {
             convert.lookupSolar(date)
             select(1)
         }
-        tools = ToolsTab(ui, { home.ym }, { refreshHeader() })
+        tools = ToolsTab(ui, { home.ym }, { refreshHeader() }, { perms, then -> askPermissions(perms, then) })
         tabViews = listOf(home.view(), convert.view(), tools.view())
 
         val content = FrameLayout(this)
@@ -92,6 +93,52 @@ class MainActivity : Activity() {
         setContentView(root)
         refreshHeader()
         select(0)
+    }
+
+    // ---------- Quyền (vị trí) ----------
+    private var permCallback: (() -> Unit)? = null
+
+    fun askPermissions(perms: Array<String>, then: () -> Unit) {
+        val missing = perms.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isEmpty()) {
+            then()
+            return
+        }
+        permCallback = then
+        requestPermissions(missing.toTypedArray(), 101)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 101) {
+            val cb = permCallback
+            permCallback = null
+            cb?.invoke()
+        }
+    }
+
+    // ---------- Tự cập nhật vị trí mỗi khi mở ứng dụng ----------
+    override fun onResume() {
+        super.onResume()
+        val p = getSharedPreferences(Weather.PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (p.getBoolean("auto_gps", false) && Gps.hasForeground(this) && now - p.getLong("gps_ts", 0L) > 10 * 60 * 1000L) {
+            p.edit().putLong("gps_ts", now).apply()
+            val app = applicationContext
+            Gps.current(this) { loc ->
+                if (loc != null) {
+                    Thread {
+                        Gps.applyLocation(app, loc, false)
+                        runOnUiThread {
+                            tools.reloadLocation()
+                            refreshHeader()
+                        }
+                        Renderer.updateAll(app)
+                        BaseWidget.refreshAll(app)
+                    }.start()
+                }
+            }
+        }
     }
 
     private fun refreshHeader() {

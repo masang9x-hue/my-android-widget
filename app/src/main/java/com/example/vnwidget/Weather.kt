@@ -10,6 +10,14 @@ object Weather {
     fun fetch(c: Context, force: Boolean) {
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
+        // Tự cập nhật vị trí theo GPS (nếu bật và đã cấp quyền)
+        if (p.getBoolean("auto_gps", false)) {
+            try {
+                val loc = Gps.lastKnown(c)
+                if (loc != null) Gps.applyLocation(c, loc, false)
+            } catch (e: Exception) {
+            }
+        }
         if (!force && now - p.getLong("last", 0) < 10 * 60 * 1000) return
         val lat = p.getString("lat", "21.2383")
         val lon = p.getString("lon", "106.1427")
@@ -18,11 +26,14 @@ object Weather {
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max" +
             "&timezone=auto&forecast_days=3"
         val conn = URL(url).openConnection() as HttpURLConnection
-        conn.connectTimeout = 10000; conn.readTimeout = 10000
+        conn.connectTimeout = 10000
+        conn.readTimeout = 10000
         try {
             val body = conn.inputStream.bufferedReader().readText()
             p.edit().putString("wjson", body).putLong("last", now).apply()
-        } finally { conn.disconnect() }
+        } finally {
+            conn.disconnect()
+        }
     }
 
     fun icon(code: Int) = when (code) {
