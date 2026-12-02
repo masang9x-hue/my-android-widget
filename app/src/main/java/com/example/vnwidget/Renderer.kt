@@ -420,14 +420,21 @@ object Renderer {
         }
 
         // ---- Hiệu ứng thời tiết trên nền (mưa, tuyết, mây trôi) ----
+                // ---- Hiệu ứng thời tiết trên nền (mưa, tuyết, mây trôi) ----
         val fxKind = if (p.getBoolean("fx_on", true)) Fx.kindFromPrefs(p) else "none"
-        val inset = (0.3f * st.radius * dm + 3f * dm).toInt()
-        v.setViewPadding(R.id.fx_box, inset, inset, inset, inset)
         for (k in Fx.KINDS) vis(id(c, "fx_$k"), k == fxKind)
+        var inset = 0
         if (fxKind != "none") {
-            val fb = Fx.bitmap(fxKind, sz.first / 2, sz.second / 2, p.getInt("fx_alpha", 70), Fx.isLightBg(st.bg1, st.bg2))
-            v.setImageViewBitmap(id(c, "fx_${fxKind}_a"), fb)
-            v.setImageViewBitmap(id(c, "fx_${fxKind}_b"), fb)
+            val fw = sz.first / 2
+            val fh = sz.second / 2
+            val rPx = st.radius * dm * (fw.toFloat() / sz.third)
+            val fr = Fx.frames(fxKind, fw, fh, p.getInt("fx_alpha", 70), Fx.isLightBg(st.bg1, st.bg2), rPx, p.getInt("fx_soft", 50))
+            if (!Fx.fade(fxKind)) inset = (0.3f * st.radius * dm + 3f * dm).toInt()
+            val letters = listOf("a", "b", "c", "d")
+            val count = if (Fx.fade(fxKind)) 4 else 2
+            for (i in 0 until count) v.setImageViewBitmap(id(c, "fx_${fxKind}_${letters[i]}"), fr[i % fr.size])
+        }
+        v.setViewPadding(R.id.fx_box, inset, inset, inset, inset)
         }
         return v
     }
