@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/aqi_area"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp">
+    <ImageView android:id="@+id/aqi_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:gravity="center_horizontal"
+        android:paddingLeft="10dp" android:paddingRight="10dp" android:paddingTop="5dp" android:paddingBottom="5dp">
+        <TextView android:id="@+id/aqi_text" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textSize="11sp" android:textColor="#0F172A" android:textStyle="bold"
+            android:gravity="center" android:maxLines="2" android:text="" />
+        <TextView android:id="@+id/aqi_advice" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textSize="10sp" android:textColor="#475569"
+            android:gravity="center" android:maxLines="2" android:text="" />
+    </LinearLayout>
+</FrameLayout>

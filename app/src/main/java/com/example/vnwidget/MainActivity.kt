@@ -16,6 +16,7 @@ class MainActivity : Activity() {
     private lateinit var home: HomeTab
     private lateinit var convert: ConvertTab
     private lateinit var tools: ToolsTab
+    private lateinit var feng: FengTab
     private lateinit var tabViews: List<View>
     private lateinit var subtitle: TextView
     private val navItems = ArrayList<TextView>()
@@ -61,8 +62,11 @@ class MainActivity : Activity() {
             convert.lookupSolar(date)
             select(1)
         }
-        tools = ToolsTab(ui, { home.ym }, { refreshHeader() }, { perms, then -> askPermissions(perms, then) })
-        tabViews = listOf(home.view(), convert.view(), tools.view())
+        tools = ToolsTab(ui, { refreshHeader() }, { perms, then -> askPermissions(perms, then) })
+        feng = FengTab(ui, { home.ym }, { perms, then -> askPermissions(perms, then) }, { hanh ->
+            tools.applyElementTheme(hanh)
+        })
+        tabViews = listOf(home.view(), convert.view(), feng.view(), tools.view())
 
         val content = FrameLayout(this)
         for (v in tabViews) content.addView(v, FrameLayout.LayoutParams(ui.MATCH, ui.MATCH))
@@ -79,7 +83,7 @@ class MainActivity : Activity() {
         val nav = ui.row()
         nav.setBackgroundColor(Color.WHITE)
         nav.setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(6))
-        val labels = listOf("📅\nTrang chủ", "🔄\nĐổi ngày", "⚙️\nTiện ích")
+        val labels = listOf("📅\nTrang chủ", "🔄\nĐổi ngày", "☯️\nPhong thủy", "⚙️\nTiện ích")
         for (i in labels.indices) {
             val t = ui.tv(labels[i], 11f, Pal.SUB, false)
             t.gravity = Gravity.CENTER
@@ -120,6 +124,7 @@ class MainActivity : Activity() {
     // ---------- Tự cập nhật vị trí mỗi khi mở ứng dụng ----------
     override fun onResume() {
         super.onResume()
+        Reminders.schedule(this)
         val p = getSharedPreferences(Weather.PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         if (p.getBoolean("auto_gps", false) && Gps.hasForeground(this) && now - p.getLong("gps_ts", 0L) > 10 * 60 * 1000L) {
@@ -147,6 +152,7 @@ class MainActivity : Activity() {
     }
 
     private fun select(index: Int) {
+        if (index == 2) feng.onShow()
         for (i in tabViews.indices) {
             tabViews[i].visibility = if (i == index) View.VISIBLE else View.GONE
             val t = navItems[i]

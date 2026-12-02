@@ -4,13 +4,17 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
+import android.os.Build
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -21,8 +25,18 @@ object Renderer {
     private val DOW = arrayOf("", "Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy")
 
     val ACC_NAMES = listOf("Cam", "Đỏ", "Xanh lá", "Xanh dương", "Tím", "Hồng")
+    val ACC_COLORS = listOf("#F97316", "#EF4444", "#22C55E", "#3B82F6", "#8B5CF6", "#EC4899")
     private val ACC = listOf(R.drawable.bg_acc0, R.drawable.bg_acc1, R.drawable.bg_acc2,
         R.drawable.bg_acc3, R.drawable.bg_acc4, R.drawable.bg_acc5)
+
+    /** Toàn bộ kiểu dáng widget (dùng chung cho widget thật và khung xem trước trong app). */
+    data class Style(
+        val bg1: Int, val bg2: Int, val clock: Int, val temp: Int, val text: Int,
+        val opacity: Int, val radius: Int,
+        val borderStyle: Int, val borderW: Int, val borderColor: Int, val borderAlpha: Int, val glow: Int,
+        val clockSp: Int, val tempSp: Int, val dateSp: Int, val scale: Int,
+        val footColor: Int, val footAlpha: Int
+    )
 
     private class Target(val cls: Class<*>, val layout: Int, val kind: String)
 
@@ -33,11 +47,37 @@ object Renderer {
         Target(Widget2x1::class.java, R.layout.widget_2x1, "2x1")
     )
 
+    private fun layoutFor(kind: String): Int = when (kind) {
+        "4x3" -> R.layout.widget_4x3
+        "4x2" -> R.layout.widget_4x2
+        "4x1" -> R.layout.widget_4x1
+        else -> R.layout.widget_2x1
+    }
+
+    /** Chọn kiểu giao diện theo kích thước thực tế (dp) khi người dùng kéo giãn widget. */
+    fun kindFor(p: SharedPreferences, wDp: Int, hDp: Int, fallback: String): String {
+        if (wDp <= 0 || hDp <= 0) return fallback
+        val week = p.getBoolean("show_week", true)
+        val t3 = if (week) 215 else 205
+        val t2 = if (week) 140 else 115
+        return when {
+            wDp < 200 -> "2x1"
+            hDp >= t3 -> "4x3"
+            hDp >= t2 -> "4x2"
+            else -> "4x1"
+        }
+    }
+
     fun updateAll(c: Context) {
         val m = AppWidgetManager.getInstance(c)
+        val p = c.getSharedPreferences(Weather.PREFS, Context.MODE_PRIVATE)
         for (t in TARGETS) {
             for (id in m.getAppWidgetIds(ComponentName(c, t.cls))) {
-                m.updateAppWidget(id, build(c, t.layout, t.kind))
+                val o = m.getAppWidgetOptions(id)
+                val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+                val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+                val kind = kindFor(p, w, h, t.kind)
+                m.updateAppWidget(id, build(c, layoutFor(kind), kind))
             }
         }
     }
@@ -53,24 +93,126 @@ object Renderer {
         return try { Color.parseColor(u) } catch (e: Exception) { def }
     }
 
-    fun makeBg(w: Int, h: Int, c1: Int, c2: Int, opacity: Int, radiusDp: Int, border: Boolean,
-               actualW: Float, density: Float): Bitmap {
+    /** Bán kính bo góc tối thiểu (dp): launcher của Android/One UI tự cắt góc widget. */
+    fun minRadiusDp(c: Context): Int {
+        var sys = 16
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                sys = (c.resources.getDimension(android.R.dimen.system_app_widget_background_radius) /
+                    c.resources.displayMetrics.density).toInt()
+            } catch (e: Exception) {
+            }
+        }
+        return maxOf(sys, 20)
+    }
+
+    fun styleFrom(p: SharedPreferences): Style {
+        fun col(key: String, def: String): Int = hexColor(p.getString(key, def), Color.parseColor(def))
+        return Style(
+            bg1 = col("col_bg1", "#6EC1F2"), bg2 = col("col_bg2", "#3B82F6"),
+            clock = col("col_clock", "#0F172A"), temp = col("col_temp", "#0F172A"), text = col("col_date", "#0F172A"),
+            opacity = p.getInt("bgop", 90), radius = p.getInt("radius", 26),
+            borderStyle = p.getInt("border_style", 2), borderW = p.getInt("border_w", 2),
+            borderColor = col("col_border", "#FFFFFF"), borderAlpha = p.getInt("border_alpha", 70),
+            glow = p.getInt("border_glow", 50),
+            clockSp = p.getInt("clock_sp", 46), tempSp = p.getInt("temp_sp", 34),
+            dateSp = p.getInt("date_sp", 15), scale = p.getInt("scale", 100),
+            footColor = col("col_foot", "#FFFFFF"), footAlpha = p.getInt("foot_alpha", 35)
+        )
+    }
+
+    /** Kích thước bitmap nền: (rộng, cao, độ rộng widget thật ước tính tính bằng px). */
+    fun bgSize(kind: String): Triple<Int, Int, Float> = when (kind) {
+        "4x3" -> Triple(640, 520, 1030f)
+        "4x2" -> Triple(736, 400, 1030f)
+        "4x1" -> Triple(736, 200, 1030f)
+        else -> Triple(520, 260, 500f)
+    }
+
+    fun makeBg(w: Int, h: Int, s: Style, actualW: Float, density: Float): Bitmap {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
-        val a = opacity.coerceIn(0, 100) * 255 / 100
-        val r = radiusDp * density * (w / actualW)
+        val k = w / actualW
+        val a = s.opacity.coerceIn(0, 100) * 255 / 100
+        val r = s.radius * density * k
+        val full = RectF(0f, 0f, w.toFloat(), h.toFloat())
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(),
-            withAlpha(c1, a), withAlpha(c2, a), Shader.TileMode.CLAMP)
-        cv.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), r, r, paint)
-        if (border) {
-            val bp = Paint(Paint.ANTI_ALIAS_FLAG)
-            bp.style = Paint.Style.STROKE
-            bp.strokeWidth = 3f
-            bp.color = withAlpha(Color.WHITE, 150)
-            cv.drawRoundRect(RectF(2f, 2f, w - 2f, h - 2f), r, r, bp)
-        }
+            withAlpha(s.bg1, a), withAlpha(s.bg2, a), Shader.TileMode.CLAMP)
+        cv.drawRoundRect(full, r, r, paint)
+        drawBorder(cv, full, r, s, density * k)
         return bmp
+    }
+
+    /** Viền: 0 = không, 1 = viền mảnh, 2 = kính mờ (viền gradient + vầng sáng), 3 = đổ bóng trong. */
+    private fun drawBorder(cv: Canvas, full: RectF, r: Float, s: Style, pxPerDp: Float) {
+        if (s.borderStyle == 0) return
+        val wpx = maxOf(1f, s.borderW * pxPerDp)
+        val ba = s.borderAlpha.coerceIn(0, 100) * 255 / 100
+        val gl = s.glow.coerceIn(0, 100) / 100f
+        val inset = wpx / 2f
+        val rect = RectF(full.left + inset, full.top + inset, full.right - inset, full.bottom - inset)
+        val rr = maxOf(0f, r - inset)
+        val clip = Path()
+        clip.addRoundRect(full, r, r, Path.Direction.CW)
+        val line = Paint(Paint.ANTI_ALIAS_FLAG)
+        line.style = Paint.Style.STROKE
+        line.strokeWidth = wpx
+        when (s.borderStyle) {
+            1 -> {
+                line.color = withAlpha(s.borderColor, ba)
+                cv.drawRoundRect(rect, rr, rr, line)
+            }
+            2 -> {
+                val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+                glow.style = Paint.Style.STROKE
+                glow.strokeWidth = wpx * 4f
+                glow.color = withAlpha(s.borderColor, (ba * 0.5f * gl).toInt())
+                glow.maskFilter = BlurMaskFilter(maxOf(1f, wpx * 3f), BlurMaskFilter.Blur.NORMAL)
+                cv.save()
+                cv.clipPath(clip)
+                cv.drawRoundRect(full, r, r, glow)
+                cv.restore()
+                line.shader = LinearGradient(full.left, full.top, full.right, full.bottom,
+                    withAlpha(s.borderColor, ba), withAlpha(s.borderColor, ba / 8), Shader.TileMode.CLAMP)
+                cv.drawRoundRect(rect, rr, rr, line)
+            }
+            else -> {
+                val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+                glow.style = Paint.Style.STROKE
+                glow.strokeWidth = wpx * 6f
+                glow.color = withAlpha(s.borderColor, (ba * gl).toInt())
+                glow.maskFilter = BlurMaskFilter(maxOf(1f, wpx * 5f), BlurMaskFilter.Blur.NORMAL)
+                cv.save()
+                cv.clipPath(clip)
+                cv.drawRoundRect(full, r, r, glow)
+                cv.restore()
+                line.color = withAlpha(s.borderColor, ba / 2)
+                line.strokeWidth = maxOf(1f, wpx / 2f)
+                cv.drawRoundRect(rect, rr, rr, line)
+            }
+        }
+    }
+
+    /** Nền bo góc một màu cho hàng chân widget (dự báo / chất lượng không khí). */
+    fun makeRound(w: Int, h: Int, color: Int, alphaPct: Int, radiusDp: Int, actualW: Float, density: Float): Bitmap {
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(bmp)
+        val r = radiusDp * density * (w / actualW)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = withAlpha(color, alphaPct.coerceIn(0, 100) * 255 / 100)
+        cv.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), r, r, p)
+        return bmp
+    }
+
+    /** (chấm màu, mức, lời khuyên) theo chỉ số AQI chuẩn Mỹ. */
+    fun aqiInfo(a: Int): Triple<String, String, String> = when {
+        a <= 50 -> Triple("🟢", "Tốt", "Không khí trong lành, thích hợp hoạt động ngoài trời.")
+        a <= 100 -> Triple("🟡", "Trung bình", "Chất lượng chấp nhận được; người nhạy cảm nên hạn chế ở ngoài quá lâu.")
+        a <= 150 -> Triple("🟠", "Kém", "Người nhạy cảm nên giảm vận động mạnh ngoài trời, cân nhắc đeo khẩu trang.")
+        a <= 200 -> Triple("🔴", "Xấu", "Nên đeo khẩu trang khi ra ngoài và hạn chế hoạt động ngoài trời.")
+        a <= 300 -> Triple("🟣", "Rất xấu", "Hạn chế ra ngoài, đóng cửa sổ, nên dùng máy lọc không khí.")
+        else -> Triple("🟤", "Nguy hại", "Ở trong nhà, đóng kín cửa và tránh mọi hoạt động ngoài trời.")
     }
 
     fun build(c: Context, layout: Int, kind: String): RemoteViews {
@@ -80,13 +222,11 @@ object Renderer {
         val full = kind == "4x3" || kind == "4x2"
         val forecast = kind == "4x3"
 
-        val cBg1 = hexColor(p.getString("col_bg1", "#6EC1F2"), Color.parseColor("#6EC1F2"))
-        val cBg2 = hexColor(p.getString("col_bg2", "#3B82F6"), Color.parseColor("#3B82F6"))
-        val cClock = hexColor(p.getString("col_clock", "#0F172A"), Color.parseColor("#0F172A"))
-        val cTemp = hexColor(p.getString("col_temp", "#0F172A"), Color.parseColor("#0F172A"))
-        val main = hexColor(p.getString("col_date", "#0F172A"), Color.parseColor("#0F172A"))
+        val base = styleFrom(p)
+        val st = base.copy(radius = maxOf(base.radius, minRadiusDp(c)))
+        val main = st.text
         val sub = withAlpha(main, 190)
-        val sc = p.getInt("scale", 100) / 100f
+        val sc = st.scale / 100f
         val acc = ACC[p.getInt("acc", 0).coerceIn(0, ACC.size - 1)]
         val red = Color.parseColor("#DC2626")
         val clockK = when (kind) { "2x1" -> 0.65f; "4x1" -> 0.75f; else -> 1f }
@@ -99,20 +239,16 @@ object Renderer {
         }
         fun vis(viewId: Int, on: Boolean) = v.setViewVisibility(viewId, if (on) View.VISIBLE else View.GONE)
 
-        // ---- Nền ----
+        // ---- Nền + viền ----
         val dm = c.resources.displayMetrics.density
-        val bg = when (kind) {
-            "4x3" -> makeBg(640, 520, cBg1, cBg2, p.getInt("bgop", 90), p.getInt("radius", 26), p.getBoolean("border", true), 1030f, dm)
-            "4x2" -> makeBg(736, 400, cBg1, cBg2, p.getInt("bgop", 90), p.getInt("radius", 26), p.getBoolean("border", true), 1030f, dm)
-            "4x1" -> makeBg(736, 200, cBg1, cBg2, p.getInt("bgop", 90), p.getInt("radius", 26), p.getBoolean("border", true), 1030f, dm)
-            else -> makeBg(520, 260, cBg1, cBg2, p.getInt("bgop", 90), p.getInt("radius", 26), p.getBoolean("border", true), 500f, dm)
-        }
-        v.setImageViewBitmap(R.id.bg_img, bg)
+        val sz = bgSize(kind)
+        v.setImageViewBitmap(R.id.bg_img, makeBg(sz.first, sz.second, st, sz.third, dm))
 
         // ---- Deep links (tự nhận ứng dụng mặc định của mọi hãng) ----
         Links.pending(c, Links.CLOCK, 1)?.let { v.setOnClickPendingIntent(R.id.clock_area, it) }
         Links.pending(c, Links.WEATHER, 2)?.let {
             v.setOnClickPendingIntent(R.id.weather_area, it)
+            v.setOnClickPendingIntent(R.id.aqi_area, it)
             if (forecast) v.setOnClickPendingIntent(R.id.forecast_area, it)
         }
         Links.pending(c, Links.CAL, 3)?.let {
@@ -125,8 +261,8 @@ object Renderer {
         val fmt = if (p.getBoolean("sec", false)) "$f:ss" else f
         v.setCharSequence(R.id.clock, "setFormat24Hour", fmt)
         v.setCharSequence(R.id.clock, "setFormat12Hour", fmt)
-        v.setTextColor(R.id.clock, cClock)
-        v.setTextViewTextSize(R.id.clock, TypedValue.COMPLEX_UNIT_SP, p.getInt("clock_sp", 46) * clockK)
+        v.setTextColor(R.id.clock, st.clock)
+        v.setTextViewTextSize(R.id.clock, TypedValue.COMPLEX_UNIT_SP, st.clockSp * clockK)
 
         // ---- Lời chào / ngày / âm lịch ----
         val h = now.get(Calendar.HOUR_OF_DAY)
@@ -139,10 +275,10 @@ object Renderer {
         val d = now.get(Calendar.DAY_OF_MONTH); val mo = now.get(Calendar.MONTH) + 1; val y = now.get(Calendar.YEAR)
         val l = Lunar.convert(d, mo, y)
         val dw = now.get(Calendar.DAY_OF_WEEK)
-        if (kind == "2x1") v.setTextViewText(R.id.date, "${if (dw == 1) "CN" else "T$dw"}, $d/$mo • ${l.day}/${l.month} ÂL")
+        if (kind == "2x1") v.setTextViewText(R.id.date, "$d/$mo • ${l.day}/${l.month} ÂL")
         else v.setTextViewText(R.id.date, "${DOW[dw]}, $d Thg $mo")
         v.setTextColor(R.id.date, main)
-        v.setTextViewTextSize(R.id.date, TypedValue.COMPLEX_UNIT_SP, p.getInt("date_sp", 15) * dateK)
+        v.setTextViewTextSize(R.id.date, TypedValue.COMPLEX_UNIT_SP, st.dateSp * dateK)
         v.setTextViewText(R.id.lunar, "${l.day}/${l.month}${if (l.leap) " nhuận" else ""} ÂL • ${Lunar.yearCanChi(l.year)}")
         v.setTextViewTextSize(R.id.lunar, TypedValue.COMPLEX_UNIT_SP, (if (full) 12f else 10f) * sc)
         if (kind == "4x1") v.setTextColor(R.id.lunar, sub)
@@ -180,14 +316,24 @@ object Renderer {
         t(R.id.battery, main, 11f)
         vis(R.id.battery, p.getBoolean("show_batt", true))
 
+        // ---- Hàng chân widget 4x3: 0 = dự báo, 1 = không khí + lời khuyên, 2 = cả hai, 3 = ẩn ----
+        val footMode = p.getInt("foot_mode", 2)
+        val both = footMode == 2
+        vis(R.id.forecast_area, forecast && (footMode == 0 || both))
+        vis(R.id.aqi_area, forecast && (footMode == 1 || both || footMode == 4))
+        if (forecast) {
+            v.setImageViewBitmap(R.id.foot_bg, makeRound(640, 150, st.footColor, st.footAlpha, 16, 1000f, dm))
+            v.setImageViewBitmap(R.id.aqi_bg, makeRound(640, if (both) 70 else 130, st.footColor, st.footAlpha, 16, 1000f, dm))
+        }
+
         // ---- Thời tiết ----
         val place = p.getString("name", "Nênh")
         v.setTextViewText(R.id.w_loc, "📍 $place")
         val iconSp = when (kind) { "2x1" -> 16f; "4x1" -> 20f; else -> 30f * sc }
         v.setTextViewTextSize(R.id.w_icon, TypedValue.COMPLEX_UNIT_SP, iconSp)
-        v.setTextViewTextSize(R.id.w_temp, TypedValue.COMPLEX_UNIT_SP, p.getInt("temp_sp", 34) * tempK)
-        v.setTextColor(R.id.w_temp, cTemp)
-        v.setTextColor(R.id.w_icon, cTemp)
+        v.setTextViewTextSize(R.id.w_temp, TypedValue.COMPLEX_UNIT_SP, st.tempSp * tempK)
+        v.setTextColor(R.id.w_temp, st.temp)
+        v.setTextColor(R.id.w_icon, st.temp)
         t(R.id.w_desc, main, 12f); t(R.id.w_loc, sub, 11f); t(R.id.w_extra, sub, 10f)
         vis(R.id.w_extra, p.getBoolean("show_extra", true))
         val raw = p.getString("wjson", null)
@@ -215,15 +361,63 @@ object Renderer {
                 val day = (now.clone() as Calendar); day.add(Calendar.DAY_OF_MONTH, i)
                 val dow = day.get(Calendar.DAY_OF_WEEK)
                 val fl = id(c, "f${i}_l"); val fi = id(c, "f${i}_i"); val fp = id(c, "f${i}_p"); val ft = id(c, "f${i}_t")
-                v.setTextViewText(fl, if (i == 0) "H.NAY" else if (dow == 1) "CN" else "THỨ $dow")
-                v.setTextViewText(fi, Weather.icon(dl.getJSONArray("weather_code").getInt(i)))
-                v.setTextViewText(fp, "💧${dl.getJSONArray("precipitation_probability_max").optInt(i)}%")
+                val lbl = if (i == 0) "H.NAY" else if (dow == 1) "CN" else "THỨ $dow"
+                val ic = Weather.icon(dl.getJSONArray("weather_code").getInt(i))
+                if (both) {
+                    v.setTextViewText(fl, "$lbl $ic")
+                    vis(fi, false); vis(fp, false)
+                } else {
+                    v.setTextViewText(fl, lbl)
+                    v.setTextViewText(fi, ic)
+                    v.setTextViewText(fp, "💧${dl.getJSONArray("precipitation_probability_max").optInt(i)}%")
+                    vis(fi, true); vis(fp, true)
+                }
                 v.setTextViewText(ft, "${Math.round(dl.getJSONArray("temperature_2m_min").getDouble(i))}°/${Math.round(dl.getJSONArray("temperature_2m_max").getDouble(i))}°")
                 t(fl, sub, 10f); t(fp, main, 10f); t(ft, main, 12f)
                 v.setTextViewTextSize(fi, TypedValue.COMPLEX_UNIT_SP, 16f * sc)
             }
         } catch (_: Exception) { v.setTextViewText(R.id.w_desc, "Lỗi dữ liệu thời tiết") }
         else v.setTextViewText(R.id.w_desc, "Đang tải thời tiết…")
+
+        // ---- Chất lượng không khí ----
+        t(R.id.aqi_text, main, 11f)
+        t(R.id.aqi_advice, sub, 10f)
+        vis(R.id.aqi_advice, p.getBoolean("aqi_advice", true) && footMode == 1)
+        val aq = p.getString("ajson", null)
+        if (aq != null) try {
+            val cur = JSONObject(aq).getJSONObject("current")
+            val aqi = cur.optDouble("us_aqi", -1.0)
+            val pm25 = cur.optDouble("pm2_5", -1.0)
+            val pm10 = cur.optDouble("pm10", -1.0)
+            if (aqi >= 0) {
+                val a = Math.round(aqi).toInt()
+                val info = aqiInfo(a)
+                if (both) {
+                    var txt = "${info.first} AQI $a • ${info.second}"
+                    if (pm25 >= 0) txt += " • PM2.5 ${Math.round(pm25)} µg/m³"
+                    v.setTextViewText(R.id.aqi_text, txt)
+                } else {
+                    var txt = "${info.first} Chất lượng không khí: ${info.second} (AQI $a)"
+                    val parts = ArrayList<String>()
+                    if (pm25 >= 0) parts.add("PM2.5 ${Math.round(pm25)} µg/m³")
+                    if (pm10 >= 0) parts.add("PM10 ${Math.round(pm10)} µg/m³")
+                    if (parts.isNotEmpty()) txt += "\n" + parts.joinToString(" • ")
+                    v.setTextViewText(R.id.aqi_text, txt)
+                }
+                v.setTextViewText(R.id.aqi_advice, info.third)
+            } else {
+                v.setTextViewText(R.id.aqi_text, "Chất lượng không khí: chưa có dữ liệu")
+            }
+        } catch (_: Exception) { v.setTextViewText(R.id.aqi_text, "Chất lượng không khí: chưa có dữ liệu") }
+        else v.setTextViewText(R.id.aqi_text, "Chất lượng không khí: đang tải…")
+
+        // ---- Giờ Hoàng đạo kế tiếp & hướng xuất hành (chế độ 4) ----
+        if (footMode == 4) {
+            val info = Lunar.analyze(d, mo, y)
+            v.setTextViewText(R.id.aqi_text, "⏰ " + Lunar.gioHdText(info.chiD, h))
+            v.setTextViewText(R.id.aqi_advice, "🧭 Hỷ Thần: ${info.hy} • 💰 Tài Thần: ${info.tai}")
+            vis(R.id.aqi_advice, true)
+        }
         return v
     }
 }

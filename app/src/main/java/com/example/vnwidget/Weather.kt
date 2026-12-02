@@ -1,6 +1,7 @@
 package com.example.vnwidget
 
 import android.content.Context
+import android.content.SharedPreferences
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -31,6 +32,25 @@ object Weather {
         try {
             val body = conn.inputStream.bufferedReader().readText()
             p.edit().putString("wjson", body).putLong("last", now).apply()
+        } finally {
+            conn.disconnect()
+        }
+        try {
+            fetchAir(p, lat, lon)
+        } catch (e: Exception) {
+        }
+    }
+
+    /** Chất lượng không khí (chỉ số AQI theo chuẩn Mỹ) từ Open-Meteo, miễn phí, không cần khóa API. */
+    private fun fetchAir(p: SharedPreferences, lat: String?, lon: String?) {
+        val url = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=$lat&longitude=$lon" +
+            "&current=us_aqi,pm2_5,pm10&timezone=auto"
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 6000
+        conn.readTimeout = 6000
+        try {
+            val body = conn.inputStream.bufferedReader().readText()
+            p.edit().putString("ajson", body).apply()
         } finally {
             conn.disconnect()
         }

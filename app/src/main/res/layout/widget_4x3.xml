@@ -7,5 +7,6 @@
         <include layout="@layout/widget_top" />
         <include layout="@layout/widget_week" />
         <include layout="@layout/widget_forecast" />
+        <include layout="@layout/widget_aqi" />
     </LinearLayout>
 </FrameLayout>

@@ -1,8 +1,10 @@
 package com.example.vnwidget
 
 import android.Manifest
+import android.app.AlertDialog
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -25,13 +27,13 @@ import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.Period
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
 class ToolsTab(
     private val ui: Ui,
-    private val monthProvider: () -> YearMonth,
     private val onSaved: () -> Unit,
     private val askPerms: (Array<String>, () -> Unit) -> Unit
 ) {
@@ -43,85 +45,303 @@ class ToolsTab(
         fun value(): Int = sb.progress + min
     }
 
+    private class Demo(val title: String, val desc: String, val img: Int, val cls: Class<*>)
+
     private val hexes = LinkedHashMap<String, EditText>()
     private val sliders = LinkedHashMap<String, Slider>()
     private val checks = LinkedHashMap<String, CheckBox>()
+    private val spinners = LinkedHashMap<String, Spinner>()
     private val pickers = LinkedHashMap<String, Pair<Spinner, List<Pair<String, String>>>>()
+    private val kindButtons = LinkedHashMap<String, TextView>()
     private val defaults = mapOf(
         "col_bg1" to "#6EC1F2", "col_bg2" to "#3B82F6",
-        "col_clock" to "#0F172A", "col_temp" to "#0F172A", "col_date" to "#0F172A"
+        "col_clock" to "#0F172A", "col_temp" to "#0F172A", "col_date" to "#0F172A",
+        "col_foot" to "#FFFFFF", "col_border" to "#FFFFFF"
     )
-    private lateinit var accSpinner: Spinner
+    private val palette = listOf(
+        "#FFFFFF", "#F1F5F9", "#CBD5E1", "#64748B", "#1E293B", "#0F172A", "#000000", "#7F1D1D",
+        "#FDE047", "#FBBF24", "#F97316", "#EF4444", "#E11D48", "#EC4899", "#D946EF", "#8B5CF6",
+        "#6366F1", "#3B82F6", "#0EA5E9", "#06B6D4", "#14B8A6", "#10B981", "#22C55E", "#84CC16",
+        "#FEF3C7", "#FECACA", "#FBCFE8", "#E0E7FF", "#BAE6FD", "#A7F3D0", "#BBF7D0", "#D9F99D"
+    )
     private lateinit var nameEdit: EditText
     private lateinit var latEdit: EditText
     private lateinit var lonEdit: EditText
 
-    private val previewImg = ImageView(ctx)
-    private val pvClock = ui.tv("09:59", 46f, Pal.DARK, true)
-    private val pvDate = ui.tv("", 15f, Pal.DARK, true)
-    private val pvLunar = ui.tv("", 12f, Color.WHITE, true)
-    private val pvTemp = ui.tv("☁️ 22°", 34f, Pal.DARK, true)
-    private val pvDesc = ui.tv("Nhiều mây • 💧 0%", 12f, Pal.DARK, true)
-
-    private val prayers = listOf(
-        "Nam mô A Di Đà Phật! (3 lần)\nCon lạy chín phương Trời, mười phương Chư Phật.\nCon kính lạy Hoàng thiên, Hậu thổ chư vị Tôn thần.\nHôm nay là ngày Rằm / Mùng Một, tín chủ con thành tâm sửa biện hương hoa lễ vật dâng lên trước án, cầu xin phù hộ độ trì cho toàn gia bình an, vạn sự hanh thông.",
-        "Nam mô A Di Đà Phật! (3 lần)\nCon kính lạy Hoàng Thiên Hậu Thổ chư vị Tôn thần.\nCon kính lạy Thần Tài vị tiền.\nTín chủ con thành tâm sửa biện hương hoa lễ vật kính mời ngài Thần Tài giáng lâm trước án, phù trì gia đạo hưng long, lộc tài vượng tiến.",
-        "Nam mô A Di Đà Phật! (3 lần)\nCon kính lạy Quan Đương niên hành khiển, ngài Bản cảnh Thành hoàng, các ngài Thổ địa, Táo quân, Long mạch Tôn thần.\nNay chọn được ngày lành tháng tốt, tín chủ con thành tâm kính cáo chư vị linh thần cho phép được động thổ khởi công thuận lợi, bình an."
-    )
+    private var ready = false
+    private var previewKind: String = prefs.getString("preview_kind", "4x3") ?: "4x3"
+    private val previewHost = FrameLayout(ctx)
 
     init {
         val root = ui.col()
         root.setPadding(ui.dp(14), ui.dp(14), ui.dp(14), ui.dp(14))
         buildStudio(root)
-        buildWedding(root)
-        buildCompat(root)
+        buildGallery(root)
         buildAge(root)
-        buildPrayer(root)
         scroll.addView(root)
-        updatePreview()
+        ready = true
+        renderPreview()
     }
 
     fun view(): View = scroll
 
     // ======================================================= STUDIO WIDGET
+    private fun withA(c: Int, a: Int): Int = (a shl 24) or (c and 0x00FFFFFF)
+
     private fun hex(key: String): Int =
         Renderer.hexColor(hexes[key]?.text?.toString(), Renderer.hexColor(defaults.getValue(key), Color.BLACK))
 
     private fun sv(key: String, def: Int): Int = sliders[key]?.value() ?: def
+    private fun spin(key: String, def: Int): Int = spinners[key]?.selectedItemPosition ?: def
+    private fun chk(key: String, def: Boolean): Boolean = checks[key]?.isChecked ?: def
 
-    private fun updatePreview() {
-        val dens = ctx.resources.displayMetrics.density
-        val border = checks["border"]?.isChecked ?: true
-        previewImg.setImageBitmap(Renderer.makeBg(736, 400, hex("col_bg1"), hex("col_bg2"),
-            sv("bgop", 90), sv("radius", 26), border, 1030f, dens))
-        val sc = sv("scale", 100) / 100f
-        val now = LocalDate.now()
-        val l = Lunar.convert(now.dayOfMonth, now.monthValue, now.year)
-        pvClock.setTextColor(hex("col_clock"))
-        pvClock.textSize = sv("clock_sp", 46).toFloat()
-        pvDate.text = "${HomeTab.DOW[now.dayOfWeek.value - 1]}, ${now.dayOfMonth} Thg ${now.monthValue}"
-        pvDate.setTextColor(hex("col_date"))
-        pvDate.textSize = sv("date_sp", 15).toFloat()
-        pvLunar.text = " ${l.day}/${l.month} ÂL • ${Lunar.yearCanChi(l.year)} "
-        pvLunar.textSize = 12f * sc
-        pvTemp.setTextColor(hex("col_temp"))
-        pvTemp.textSize = sv("temp_sp", 34).toFloat()
-        pvDesc.setTextColor(hex("col_date"))
-        pvDesc.textSize = 12f * sc
+    private fun styleNow(): Renderer.Style = Renderer.Style(
+        bg1 = hex("col_bg1"), bg2 = hex("col_bg2"), clock = hex("col_clock"), temp = hex("col_temp"), text = hex("col_date"),
+        opacity = sv("bgop", 90), radius = maxOf(sv("radius", 26), Renderer.minRadiusDp(ctx)),
+        borderStyle = spin("border_style", 2), borderW = sv("border_w", 2), borderColor = hex("col_border"),
+        borderAlpha = sv("border_alpha", 70), glow = sv("border_glow", 50),
+        clockSp = sv("clock_sp", 46), tempSp = sv("temp_sp", 34), dateSp = sv("date_sp", 15), scale = sv("scale", 100),
+        footColor = hex("col_foot"), footAlpha = sv("foot_alpha", 35)
+    )
+
+    private fun pv(text: CharSequence, sp: Float, color: Int, bold: Boolean = false): TextView =
+        ui.tv(text, sp, color, bold)
+
+    private fun panel(content: View, s: Renderer.Style, h: Int): FrameLayout {
+        val f = FrameLayout(ctx)
+        val img = ImageView(ctx)
+        img.scaleType = ImageView.ScaleType.FIT_XY
+        img.setImageBitmap(Renderer.makeRound(640, h, s.footColor, s.footAlpha, 16, 1000f, ctx.resources.displayMetrics.density))
+        f.addView(img, FrameLayout.LayoutParams(ui.MATCH, ui.MATCH))
+        f.addView(content, FrameLayout.LayoutParams(ui.MATCH, ui.WRAP))
+        return f
     }
 
-    private fun hexRow(parent: LinearLayout, key: String, label: String) {
+    private fun previewContent(kind: String, s: Renderer.Style): View {
+        val sc = s.scale / 100f
+        val sub = withA(s.text, 190)
+        val lt = LocalTime.now()
+        val time = String.format("%02d:%02d", lt.hour, lt.minute)
+        val today = LocalDate.now()
+        val l = Lunar.convert(today.dayOfMonth, today.monthValue, today.year)
+        val lunarTxt = "${l.day}/${l.month} ÂL • ${Lunar.yearCanChi(l.year)}"
+        val dateTxt = "${HomeTab.DOW[today.dayOfWeek.value - 1]}, ${today.dayOfMonth} Thg ${today.monthValue}"
+
+        if (kind == "2x1") {
+            val row = ui.row()
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.setPadding(ui.dp(10), 0, ui.dp(10), 0)
+            val left = ui.col()
+            left.addView(pv(time, s.clockSp * 0.65f, s.clock, true))
+            left.addView(pv("${today.dayOfMonth}/${today.monthValue} • ${l.day}/${l.month} ÂL", s.dateSp * 0.7f, s.text, true))
+            row.addView(left, ui.params(0, ui.WRAP, 1f))
+            row.addView(pv("☁️", 16f, s.temp), ui.params(ui.WRAP, ui.WRAP, 0f, 0, 0, 0, 3))
+            row.addView(pv("22°", s.tempSp * 0.7f, s.temp, true), ui.params(ui.WRAP, ui.WRAP))
+            return row
+        }
+        if (kind == "4x1") {
+            val row = ui.row()
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.setPadding(ui.dp(14), 0, ui.dp(14), 0)
+            row.addView(pv(time, s.clockSp * 0.75f, s.clock, true), ui.params(ui.WRAP, ui.WRAP, 0f, 0, 0, 0, 12))
+            val mid = ui.col()
+            mid.addView(pv(dateTxt, s.dateSp * 0.85f, s.text, true))
+            mid.addView(pv(lunarTxt, 10f * sc, sub))
+            row.addView(mid, ui.params(0, ui.WRAP, 1f))
+            row.addView(pv("☁️", 20f, s.temp), ui.params(ui.WRAP, ui.WRAP, 0f, 0, 0, 0, 4))
+            row.addView(pv("22°", s.tempSp * 0.8f, s.temp, true), ui.params(ui.WRAP, ui.WRAP))
+            return row
+        }
+
+        val col = ui.col()
+        col.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12))
+        val top = ui.row()
+        val left = ui.col()
+        if (chk("show_greet", true)) left.addView(pv("Chào buổi sáng", 13f * sc, sub, true))
+        left.addView(pv(time, s.clockSp.toFloat(), s.clock, true))
+        left.addView(pv(dateTxt, s.dateSp.toFloat(), s.text, true))
+        if (chk("show_lunar", true)) {
+            val ch = pv(" $lunarTxt ", 12f * sc, Color.WHITE, true)
+            ch.background = ui.rect(Color.parseColor("#1E293B"), 14)
+            left.addView(ch, ui.params(ui.WRAP, ui.WRAP, 0f, 3))
+        }
+        top.addView(left, ui.params(0, ui.WRAP, 1f))
+        val right = ui.col()
+        right.gravity = Gravity.END
+        val tr = ui.row()
+        tr.gravity = Gravity.CENTER_VERTICAL
+        tr.addView(pv("☁️", 30f * sc, s.temp))
+        tr.addView(pv("23°", s.tempSp.toFloat(), s.temp, true))
+        right.addView(tr, ui.params(ui.WRAP, ui.WRAP))
+        right.addView(pv("Nhiều mây • 💧 16%", 12f * sc, s.text, true), ui.params(ui.WRAP, ui.WRAP))
+        right.addView(pv("📍 Nênh • ↑24° ↓17°", 11f * sc, sub), ui.params(ui.WRAP, ui.WRAP))
+        if (chk("show_extra", true)) {
+            val ex = pv("Ẩm 71% • Gió 6 km/h\nCảm giác 25° • UV 5", 10f * sc, sub)
+            ex.gravity = Gravity.END
+            right.addView(ex, ui.params(ui.WRAP, ui.WRAP))
+        }
+        if (chk("show_batt", true)) {
+            val bt = pv(" 🔋 71% • 32.0°C ", 11f * sc, s.text, true)
+            bt.background = ui.rect(Color.parseColor("#33FFFFFF"), 12)
+            right.addView(bt, ui.params(ui.WRAP, ui.WRAP, 0f, 3))
+        }
+        top.addView(right, ui.params(ui.WRAP, ui.WRAP))
+        col.addView(top, ui.params(ui.MATCH, ui.WRAP))
+
+        if (chk("show_week", true)) {
+            val wk = ui.row()
+            val acc = Color.parseColor(Renderer.ACC_COLORS[spin("acc", 0).coerceIn(0, Renderer.ACC_COLORS.size - 1)])
+            val names = arrayOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")
+            for (i in 0..6) {
+                val d = today.plusDays((i - (today.dayOfWeek.value - 1)).toLong())
+                val ld = Lunar.convert(d.dayOfMonth, d.monthValue, d.year).day
+                val isToday = d == today
+                val sun = i == 6
+                val cell = ui.col()
+                cell.gravity = Gravity.CENTER_HORIZONTAL
+                cell.setPadding(0, ui.dp(3), 0, ui.dp(3))
+                if (isToday) cell.background = ui.rect(acc, 14)
+                val c0 = if (isToday) Color.WHITE else if (sun) Color.parseColor("#DC2626") else sub
+                val c1 = if (isToday) Color.WHITE else if (sun) Color.parseColor("#DC2626") else s.text
+                cell.addView(pv(names[i], 10f * sc, c0, true))
+                cell.addView(pv(d.dayOfMonth.toString(), 17f * sc, c1, true))
+                cell.addView(pv(ld.toString(), 9f * sc, if (isToday) Color.WHITE else sub))
+                wk.addView(cell, ui.params(0, ui.WRAP, 1f, 0, 0, 1, 1))
+            }
+            col.addView(wk, ui.params(ui.MATCH, ui.WRAP, 0f, 6))
+        }
+
+        if (kind == "4x3") {
+            val mode = spin("foot_mode", 2)
+            val both = mode == 2
+            if (mode == 0 || both) {
+                val fr = ui.row()
+                fr.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6))
+                val ics = arrayOf("☁️", "⛅", "☁️")
+                val temps = arrayOf("17°/24°", "20°/27°", "21°/28°")
+                val rain = arrayOf("16%", "84%", "79%")
+                for (i in 0..2) {
+                    val dcol = ui.col()
+                    dcol.gravity = Gravity.CENTER_HORIZONTAL
+                    val lbl = if (i == 0) "H.NAY" else HomeTab.DOW[today.plusDays(i.toLong()).dayOfWeek.value - 1].let { n ->
+                        if (n == "Chủ Nhật") "CN" else "THỨ " + (today.plusDays(i.toLong()).dayOfWeek.value + 1)
+                    }
+                    if (both) {
+                        dcol.addView(pv("$lbl ${ics[i]}", 10f * sc, sub, true))
+                    } else {
+                        dcol.addView(pv(lbl, 10f * sc, sub, true))
+                        dcol.addView(pv(ics[i], 16f * sc, s.text))
+                        dcol.addView(pv("💧${rain[i]}", 10f * sc, s.text, true))
+                    }
+                    dcol.addView(pv(temps[i], 12f * sc, s.text, true))
+                    fr.addView(dcol, ui.params(0, ui.WRAP, 1f))
+                }
+                col.addView(panel(fr, s, 150), ui.params(ui.MATCH, ui.WRAP, 0f, 6))
+            }
+            if (mode == 1 || both) {
+                val a = Renderer.aqiInfo(62)
+                val ac = ui.col()
+                ac.gravity = Gravity.CENTER_HORIZONTAL
+                ac.setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5))
+                if (both) {
+                    ac.addView(pv("${a.first} AQI 62 • ${a.second} • PM2.5 18 µg/m³", 11f * sc, s.text, true))
+                } else {
+                    ac.addView(pv("${a.first} Chất lượng không khí: ${a.second} (AQI 62)", 11f * sc, s.text, true))
+                    ac.addView(pv("PM2.5 18 µg/m³ • PM10 31 µg/m³", 10f * sc, sub))
+                    if (chk("aqi_advice", true)) ac.addView(pv(a.third, 10f * sc, sub))
+                }
+                col.addView(panel(ac, s, if (both) 70 else 130), ui.params(ui.MATCH, ui.WRAP, 0f, 6))
+            }
+            if (mode == 4) {
+                val info = Lunar.analyze(today.dayOfMonth, today.monthValue, today.year)
+                val gc = ui.col()
+                gc.gravity = Gravity.CENTER_HORIZONTAL
+                gc.setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5))
+                gc.addView(pv("⏰ " + Lunar.gioHdText(info.chiD, lt.hour), 11f * sc, s.text, true))
+                gc.addView(pv("🧭 Hỷ Thần: ${info.hy} • 💰 Tài Thần: ${info.tai}", 10f * sc, sub))
+                col.addView(panel(gc, s, 130), ui.params(ui.MATCH, ui.WRAP, 0f, 6))
+            }
+        }
+        return col
+    }
+
+    private fun renderPreview() {
+        if (!ready) return
+        val s = styleNow()
+        val dens = ctx.resources.displayMetrics.density
+        val screenDp = ctx.resources.displayMetrics.widthPixels / dens
+        val full = minOf(344f, screenDp - 28f - 28f - 20f)
+        val kind = previewKind
+        val wDp = if (kind == "2x1") full / 2f - 4f else full
+        val hDp = when (kind) { "4x3" -> wDp * 0.85f; "4x2" -> wDp * 0.55f; "4x1" -> wDp * 0.28f; else -> wDp * 0.57f }
+        previewHost.removeAllViews()
+        val sz = Renderer.bgSize(kind)
+        val frame = FrameLayout(ctx)
+        val img = ImageView(ctx)
+        img.scaleType = ImageView.ScaleType.FIT_XY
+        img.setImageBitmap(Renderer.makeBg(sz.first, sz.second, s, sz.third, dens))
+        frame.addView(img, FrameLayout.LayoutParams(ui.MATCH, ui.MATCH))
+        frame.addView(previewContent(kind, s), FrameLayout.LayoutParams(ui.MATCH, ui.MATCH))
+        previewHost.addView(frame, FrameLayout.LayoutParams(ui.dp(wDp.toInt()), ui.dp(hDp.toInt()), Gravity.CENTER))
+    }
+
+    private fun updateKindButtons() {
+        for ((k, t) in kindButtons) {
+            if (k == previewKind) {
+                t.setTextColor(Color.WHITE)
+                t.background = ui.rect(Pal.INDIGO, 12)
+            } else {
+                t.setTextColor(Pal.SUB)
+                t.background = ui.rect(Pal.FIELD, 12, Pal.BORDER, 1)
+            }
+        }
+    }
+
+    private fun pickColor(title: String, key: String) {
+        val box = ui.col()
+        box.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(4))
+        val dialog = AlertDialog.Builder(ctx).setTitle(title).setView(box).setNegativeButton("Đóng", null).create()
+        for (r in 0 until 4) {
+            val row = ui.row()
+            for (i in 0 until 8) {
+                val hx = palette[r * 8 + i]
+                val sw = View(ctx)
+                sw.background = ui.rect(Color.parseColor(hx), 8, Pal.LINE, 1)
+                sw.setOnClickListener {
+                    hexes[key]?.setText(hx)
+                    dialog.dismiss()
+                }
+                row.addView(sw, ui.params(0, ui.dp(34), 1f, 3, 3, 3, 3))
+            }
+            box.addView(row, ui.params(ui.MATCH, ui.WRAP))
+        }
+        dialog.show()
+    }
+
+    private fun colorRow(parent: LinearLayout, key: String, label: String) {
         val r = ui.row()
         r.gravity = Gravity.CENTER_VERTICAL
         r.addView(ui.tv(label, 12f, Pal.SUB, true), ui.params(0, ui.WRAP, 1f))
-        val e = ui.input(prefs.getString(key, defaults.getValue(key)) ?: defaults.getValue(key), false)
+        val sw = View(ctx)
+        val def = defaults.getValue(key)
+        val e = ui.input(prefs.getString(key, def) ?: def, false)
+        e.textSize = 13f
+        fun paint() {
+            sw.background = ui.rect(Renderer.hexColor(e.text.toString(), Color.GRAY), 8, Pal.LINE, 1)
+        }
+        paint()
         e.addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(s: Editable?) { updatePreview() }
+            override fun afterTextChanged(s: Editable?) {
+                paint()
+                renderPreview()
+            }
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
         })
+        sw.setOnClickListener { pickColor(label, key) }
         hexes[key] = e
-        r.addView(e, ui.params(ui.dp(120), ui.WRAP))
+        r.addView(sw, ui.params(ui.dp(34), ui.dp(34), 0f, 0, 0, 0, 8))
+        r.addView(e, ui.params(ui.dp(104), ui.WRAP))
         ui.put(parent, r, 6)
     }
 
@@ -134,7 +354,7 @@ class ToolsTab(
         sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar?, v: Int, fromUser: Boolean) {
                 tv.text = "$label: ${v + min}$unit"
-                updatePreview()
+                renderPreview()
             }
             override fun onStartTrackingTouch(s: SeekBar?) {}
             override fun onStopTrackingTouch(s: SeekBar?) {}
@@ -149,9 +369,22 @@ class ToolsTab(
         cb.text = label
         cb.setTextColor(Pal.DARK)
         cb.isChecked = prefs.getBoolean(key, def)
-        cb.setOnCheckedChangeListener { _, _ -> updatePreview() }
+        cb.setOnCheckedChangeListener { _, _ -> renderPreview() }
         checks[key] = cb
         ui.put(parent, cb, 0)
+    }
+
+    private fun spinner(parent: LinearLayout, key: String, label: String, options: List<String>, def: Int) {
+        ui.put(parent, ui.tv(label, 12f, Pal.SUB, true), 8)
+        val sp = Spinner(ctx)
+        sp.adapter = ArrayAdapter(ctx, android.R.layout.simple_spinner_dropdown_item, options)
+        sp.setSelection(prefs.getInt(key, def).coerceIn(0, options.size - 1))
+        sp.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) { renderPreview() }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        spinners[key] = sp
+        ui.put(parent, sp, 2)
     }
 
     private fun preset(parent: LinearLayout, vals: List<String>) {
@@ -164,40 +397,52 @@ class ToolsTab(
         b.setOnClickListener {
             val keys = listOf("col_bg1", "col_bg2", "col_clock", "col_temp", "col_date")
             for (i in keys.indices) hexes[keys[i]]?.setText(vals[i])
-            updatePreview()
+            renderPreview()
         }
         parent.addView(b, ui.params(ui.dp(32), ui.dp(32), 0f, 0, 0, 0, 8))
+    }
+
+    /** Phối sẵn bộ màu widget theo mệnh ngũ hành (người dùng bấm LƯU để áp dụng). */
+    fun applyElementTheme(hanh: String) {
+        val vals = Feng.theme(hanh)
+        val keys = listOf("col_bg1", "col_bg2", "col_clock", "col_temp", "col_date")
+        for (i in keys.indices) hexes[keys[i]]?.setText(vals[i])
+        renderPreview()
+    }
+
+    private fun section(parent: LinearLayout, text: String) {
+        ui.put(parent, ui.tv(text, 12f, Pal.INDIGO, true), 16)
     }
 
     private fun buildStudio(root: LinearLayout) {
         val c = ui.card(root)
         c.addView(ui.tv("🎨 Studio Tùy Biến Widget", 15f, Pal.DARK, true))
-        c.addView(ui.tv("Dùng chung cho 4 widget: 2x1, 4x1, 4x2, 4x3", 11f, Pal.SUB))
+        c.addView(ui.tv("Chạm 2x1 / 4x1 / 4x2 / 4x3 để xem mô phỏng từng kích thước (dữ liệu mẫu).", 11f, Pal.SUB))
+
+        val kinds = ui.row()
+        for (k in listOf("2x1", "4x1", "4x2", "4x3")) {
+            val t = ui.tv(k, 13f, Pal.SUB, true)
+            t.gravity = Gravity.CENTER
+            t.setPadding(0, ui.dp(9), 0, ui.dp(9))
+            t.setOnClickListener {
+                previewKind = k
+                prefs.edit().putString("preview_kind", k).apply()
+                updateKindButtons()
+                renderPreview()
+            }
+            kindButtons[k] = t
+            kinds.addView(t, ui.params(0, ui.WRAP, 1f, 0, 0, 3, 3))
+        }
+        ui.put(c, kinds, 8)
+        updateKindButtons()
 
         val stage = FrameLayout(ctx)
         stage.background = ui.rect(Color.parseColor("#1E293B"), 16)
         stage.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10))
-        val pv = FrameLayout(ctx)
-        previewImg.scaleType = ImageView.ScaleType.FIT_XY
-        pv.addView(previewImg, FrameLayout.LayoutParams(ui.MATCH, ui.MATCH))
-        val inner = ui.row()
-        inner.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12))
-        val left = ui.col()
-        left.addView(pvClock)
-        left.addView(pvDate)
-        pvLunar.background = ui.rect(Color.parseColor("#1E293B"), 14)
-        left.addView(pvLunar, ui.params(ui.WRAP, ui.WRAP, 0f, 4))
-        val right = ui.col()
-        right.gravity = Gravity.END
-        right.addView(pvTemp, ui.params(ui.WRAP, ui.WRAP))
-        right.addView(pvDesc, ui.params(ui.WRAP, ui.WRAP))
-        inner.addView(left, ui.params(0, ui.WRAP, 1f))
-        inner.addView(right, ui.params(ui.WRAP, ui.WRAP))
-        pv.addView(inner, FrameLayout.LayoutParams(ui.MATCH, ui.MATCH))
-        stage.addView(pv, FrameLayout.LayoutParams(ui.MATCH, ui.dp(170)))
+        stage.addView(previewHost, FrameLayout.LayoutParams(ui.MATCH, ui.WRAP, Gravity.CENTER))
         ui.put(c, stage, 10)
 
-        ui.put(c, ui.tv("1. Bảng phối màu nhanh (chạm để chọn):", 12f, Pal.SUB, true), 12)
+        section(c, "1. Bảng phối màu nhanh (chạm để chọn)")
         val pr = ui.row()
         pr.gravity = Gravity.CENTER_VERTICAL
         preset(pr, listOf("#6EC1F2", "#3B82F6", "#0F172A", "#0F172A", "#0F172A"))
@@ -208,29 +453,37 @@ class ToolsTab(
         preset(pr, listOf("#FFFFFF", "#E2E8F0", "#0F172A", "#EA580C", "#334155"))
         ui.put(c, pr, 6)
 
-        ui.put(c, ui.tv("2. Tự phối màu (mã #RRGGBB):", 12f, Pal.SUB, true), 10)
-        hexRow(c, "col_bg1", "Màu nền 1")
-        hexRow(c, "col_bg2", "Màu nền 2")
-        hexRow(c, "col_clock", "Màu giờ")
-        hexRow(c, "col_temp", "Màu nhiệt độ")
-        hexRow(c, "col_date", "Màu ngày, âm lịch & chữ")
+        section(c, "2. Màu sắc (chạm ô màu để chọn, hoặc gõ mã #RRGGBB)")
+        colorRow(c, "col_bg1", "Màu nền 1")
+        colorRow(c, "col_bg2", "Màu nền 2")
+        colorRow(c, "col_clock", "Màu giờ")
+        colorRow(c, "col_temp", "Màu nhiệt độ")
+        colorRow(c, "col_date", "Màu ngày, âm lịch & chữ")
+        spinner(c, "acc", "Màu nhấn ngày hôm nay (dải tuần)", Renderer.ACC_NAMES, 0)
 
-        ui.put(c, ui.tv("Màu nhấn ngày hôm nay (dải tuần):", 12f, Pal.SUB, true), 10)
-        accSpinner = Spinner(ctx)
-        accSpinner.adapter = ArrayAdapter(ctx, android.R.layout.simple_spinner_dropdown_item, Renderer.ACC_NAMES)
-        accSpinner.setSelection(prefs.getInt("acc", 0).coerceIn(0, Renderer.ACC_NAMES.size - 1))
-        ui.put(c, accSpinner, 2)
+        section(c, "3. Viền & hiệu ứng kính mờ")
+        spinner(c, "border_style", "Kiểu viền", listOf("Không viền", "Viền mảnh", "Kính mờ", "Đổ bóng"), 2)
+        colorRow(c, "col_border", "Màu viền")
+        slider(c, "border_w", "Độ dày viền", 1, 8, 2, "dp")
+        slider(c, "border_alpha", "Độ sáng viền", 0, 100, 70, "%")
+        slider(c, "border_glow", "Độ đổ bóng / mờ kính", 0, 100, 50, "%")
 
-        ui.put(c, ui.tv("3. Độ đậm, bo góc & cỡ chữ:", 12f, Pal.SUB, true), 12)
+        section(c, "4. Hàng chân widget 4x3 (dưới dải tuần)")
+        spinner(c, "foot_mode", "Nội dung hàng chân", listOf("📅 Dự báo 3 ngày", "🍃 Chất lượng không khí + lời khuyên", "Cả hai (gọn)", "Ẩn", "⏰ Giờ Hoàng đạo & hướng xuất hành"), 2)
+        colorRow(c, "col_foot", "Màu nền hàng chân")
+        slider(c, "foot_alpha", "Độ đậm nền hàng chân", 0, 100, 35, "%")
+        check(c, "aqi_advice", "Kèm lời khuyên (khi chọn \"Chất lượng không khí\")", true)
+
+        section(c, "5. Độ đậm, bo góc & cỡ chữ")
         slider(c, "bgop", "Độ đậm / trong suốt nền", 0, 100, 90, "%")
         slider(c, "radius", "Độ bo góc widget", 0, 40, 26, "dp")
+        ui.put(c, ui.tv("Lưu ý: Android/One UI tự bo tối thiểu góc widget, nên bo quá nhỏ sẽ được nâng lên mức tối thiểu để không mất viền ở bốn góc.", 10f, Pal.SUB), 2)
         slider(c, "clock_sp", "Cỡ chữ giờ", 22, 70, 46, "sp")
         slider(c, "temp_sp", "Cỡ chữ nhiệt độ", 16, 50, 34, "sp")
         slider(c, "date_sp", "Cỡ chữ ngày tháng", 9, 22, 15, "sp")
         slider(c, "scale", "Tỷ lệ các chữ còn lại", 80, 130, 100, "%")
 
-        ui.put(c, ui.tv("4. Hiển thị:", 12f, Pal.SUB, true), 12)
-        check(c, "border", "Viền kính sáng", true)
+        section(c, "6. Hiển thị")
         check(c, "h24", "Đồng hồ 24 giờ", true)
         check(c, "sec", "Hiện giây", false)
         check(c, "show_greet", "Lời chào theo buổi", true)
@@ -239,7 +492,7 @@ class ToolsTab(
         check(c, "show_week", "Dải lịch tuần", true)
         check(c, "show_extra", "Chỉ số thời tiết (ẩm, gió, UV, cảm giác)", true)
 
-        ui.put(c, ui.tv("5. Vị trí thời tiết:", 12f, Pal.SUB, true), 12)
+        section(c, "7. Vị trí thời tiết")
         check(c, "auto_gps", "📍 Tự động lấy vị trí GPS để cập nhật thời tiết", false)
         ui.put(c, ui.btn("📍 Lấy vị trí hiện tại ngay", Pal.GREEN) { fetchGps() }, 6)
         ui.put(c, ui.btn("🛰️ Cho phép cập nhật vị trí nền (Luôn cho phép)", Pal.INDIGO_L, Pal.INDIGO) { askBackground() }, 6)
@@ -255,14 +508,14 @@ class ToolsTab(
         ll.addView(lonEdit, ui.params(0, ui.WRAP, 1f))
         ui.put(c, ll, 6)
 
-        ui.put(c, ui.tv("6. Ứng dụng mở khi chạm vào widget:", 12f, Pal.SUB, true), 12)
+        section(c, "8. Ứng dụng mở khi chạm vào widget")
         ui.put(c, ui.tv("Để \"Tự động\" là đúng cho hầu hết máy (Samsung, Xiaomi, Oppo, Realme, Vivo...). Nếu chạm mà mở sai ứng dụng, hãy chọn thủ công.", 10f, Pal.SUB), 2)
         appPicker(c, "Chạm vào giờ → mở:", "app_clock")
         appPicker(c, "Chạm vào thời tiết → mở:", "app_weather")
         appPicker(c, "Chạm vào ngày tháng → mở:", "app_calendar")
 
         ui.put(c, ui.btn("LƯU TÙY CHỈNH & CẬP NHẬT WIDGET", Pal.INDIGO) { save() }, 14)
-        ui.put(c, ui.tv("Sau khi lưu, nhấn giữ màn hình chính → Tiện ích → Lịch Vạn Niên để thêm widget.", 10f, Pal.SUB), 6)
+        ui.put(c, ui.tv("Sau khi lưu, widget trên màn hình chính sẽ tự đổi. Chưa có widget? Xem Thư viện Widget bên dưới.", 10f, Pal.SUB), 6)
     }
 
     private fun save() {
@@ -270,7 +523,7 @@ class ToolsTab(
         for ((k, e) in hexes) ed.putString(k, e.text.toString().trim())
         for ((k, s) in sliders) ed.putInt(k, s.value())
         for ((k, cb) in checks) ed.putBoolean(k, cb.isChecked)
-        ed.putInt("acc", accSpinner.selectedItemPosition)
+        for ((k, sp) in spinners) ed.putInt(k, sp.selectedItemPosition)
         ed.putString("name", nameEdit.text.toString().trim())
         ed.putString("lat", latEdit.text.toString().trim())
         ed.putString("lon", lonEdit.text.toString().trim())
@@ -284,6 +537,43 @@ class ToolsTab(
         BaseWidget.refreshAll(ctx)
         onSaved()
         ui.toast("✅ Đã lưu giao diện & cập nhật Widget!")
+    }
+
+    // ======================================================= THƯ VIỆN WIDGET
+    private fun pin(cls: Class<*>) {
+        val mgr = AppWidgetManager.getInstance(ctx)
+        if (Build.VERSION.SDK_INT >= 26 && mgr.isRequestPinAppWidgetSupported) {
+            mgr.requestPinAppWidget(ComponentName(ctx, cls), null, null)
+        } else {
+            ui.toast("Launcher chưa hỗ trợ thêm trực tiếp. Hãy nhấn giữ màn hình chính → Tiện ích → Lịch Vạn Niên.")
+        }
+    }
+
+    private fun buildGallery(root: LinearLayout) {
+        val c = ui.card(root)
+        c.addView(ui.tv("🧩 Thư viện Widget – chọn để đặt", 15f, Pal.DARK, true))
+        c.addView(ui.tv("Xem ảnh demo từng kích thước, chạm \"Thêm vào màn hình\" để đặt ngay.", 11f, Pal.SUB))
+        val demos = listOf(
+            Demo("2x1 • Gọn", "Giờ, ngày – âm lịch và nhiệt độ trong một dải nhỏ.", R.drawable.preview_2x1, Widget2x1::class.java),
+            Demo("4x1 • Dải ngang", "Giờ lớn, ngày, âm lịch Can Chi và thời tiết.", R.drawable.preview_4x1, Widget4x1::class.java),
+            Demo("4x2 • Cân bằng", "Đầy đủ giờ, âm lịch, thời tiết và dải tuần.", R.drawable.preview_4x2, Widget4x2::class.java),
+            Demo("4x3 • Đầy đủ", "Thêm dự báo 3 ngày và chất lượng không khí.", R.drawable.preview_4x3, Widget4x3::class.java)
+        )
+        for (d in demos) {
+            val back = ui.col()
+            back.gravity = Gravity.CENTER_HORIZONTAL
+            back.background = ui.rect(Color.parseColor("#1E293B"), 16)
+            back.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10))
+            val iv = ImageView(ctx)
+            iv.adjustViewBounds = true
+            iv.maxHeight = ui.dp(190)
+            iv.setImageResource(d.img)
+            back.addView(iv, ui.params(ui.WRAP, ui.WRAP))
+            ui.put(c, back, 12)
+            ui.put(c, ui.tv(d.title, 13f, Pal.DARK, true), 6)
+            ui.put(c, ui.tv(d.desc, 11f, Pal.SUB), 0)
+            ui.put(c, ui.btn("➕ Thêm vào màn hình", Pal.INDIGO_L, Pal.INDIGO) { pin(d.cls) }, 6)
+        }
     }
 
     private fun appPicker(parent: LinearLayout, label: String, key: String) {
@@ -351,75 +641,6 @@ class ToolsTab(
         }
     }
 
-    // ======================================================= CƯỚI HỎI
-    private fun buildWedding(root: LinearLayout) {
-        val c = ui.card(root)
-        c.addView(ui.tv("💍 Chọn Ngày Cưới Hỏi, Khai Trương & Động Thổ", 15f, Pal.RED, true))
-        val types = listOf("💍 Cưới hỏi", "🏪 Khai trương", "🏠 Động thổ")
-        val sp = Spinner(ctx)
-        sp.adapter = ArrayAdapter(ctx, android.R.layout.simple_spinner_dropdown_item, types)
-        val born = ui.input("1996")
-        val r = ui.row()
-        r.gravity = Gravity.CENTER_VERTICAL
-        r.addView(sp, ui.params(0, ui.WRAP, 1f, 0, 0, 0, 8))
-        r.addView(born, ui.params(0, ui.WRAP, 1f))
-        ui.put(c, r, 8)
-        ui.put(c, ui.tv("Ô bên phải: năm sinh của bạn", 10f, Pal.SUB), 2)
-        val list = ui.col()
-        ui.put(c, ui.btn("✨ Lọc ngày đẹp trong tháng đang xem", Pal.RED) {
-            val by = born.text.toString().toIntOrNull() ?: 1996
-            val xungChi = ((by + 8) % 12 + 6) % 12
-            val ym = monthProvider()
-            list.removeAllViews()
-            val bad = listOf(5, 14, 23, 3, 7, 13, 18, 22, 27)
-            var count = 0
-            list.addView(ui.tv("${types[sp.selectedItemPosition]} • Tháng ${ym.monthValue}/${ym.year} • tuổi ${Lunar.yearCanChi(by)}", 11f, Pal.SUB, true))
-            for (d in 1..ym.lengthOfMonth()) {
-                val info = Lunar.analyze(d, ym.monthValue, ym.year)
-                if (info.isHd && !bad.contains(info.lunar.day) && info.chiD != xungChi) {
-                    val t = ui.tv("✅ Dương $d/${ym.monthValue}/${ym.year} (Âm ${info.lunar.day}/${info.lunar.month}) • Ngày ${info.canChiDay} (${info.truc})", 12f, Color.parseColor("#881337"), true)
-                    t.background = ui.rect(Pal.RED_L, 12, Color.parseColor("#FECDD3"), 1)
-                    t.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8))
-                    list.addView(t, ui.params(ui.MATCH, ui.WRAP, 0f, 6))
-                    count++
-                }
-            }
-            if (count == 0) list.addView(ui.tv("Không có ngày phù hợp trong tháng này.", 12f, Pal.SUB), ui.params(ui.MATCH, ui.WRAP, 0f, 6))
-        }, 8)
-        ui.put(c, list, 4)
-    }
-
-    // ======================================================= HỢP KHẮC
-    private fun buildCompat(root: LinearLayout) {
-        val c = ui.card(root)
-        c.addView(ui.tv("☯️ Xem Tuổi Tương Hợp & Xung Khắc", 15f, Pal.DARK, true))
-        val a = ui.input("1993")
-        val b = ui.input("1996")
-        val r = ui.row()
-        r.addView(a, ui.params(0, ui.WRAP, 1f, 0, 0, 0, 8))
-        r.addView(b, ui.params(0, ui.WRAP, 1f))
-        ui.put(c, r, 8)
-        val res = ui.tv("", 12f, Pal.DARK)
-        res.background = ui.rect(Pal.FIELD, 12, Pal.BORDER, 1)
-        res.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10))
-        val calc = {
-            val y1 = a.text.toString().toIntOrNull() ?: 1993
-            val y2 = b.text.toString().toIntOrNull() ?: 1996
-            val c1 = Lunar.yearCanChi(y1)
-            val c2 = Lunar.yearCanChi(y2)
-            val diff = Math.abs(((y1 + 8) % 12) - ((y2 + 8) % 12))
-            val rel = when (diff) {
-                4, 8 -> "🌟 Tam Hợp (90/100 điểm)"
-                6 -> "⚠️ Lục Xung (45/100 điểm)"
-                else -> "⚖️ Bình Hòa (75/100 điểm)"
-            }
-            res.text = "👨 $y1 ($c1) & 👩 $y2 ($c2)\n$rel"
-        }
-        ui.put(c, ui.btn("☯️ Phân Tích Độ Hợp Khắc", Pal.DARK) { calc() }, 8)
-        ui.put(c, res, 8)
-        calc()
-    }
-
     // ======================================================= TÍNH TUỔI
     private fun buildAge(root: LinearLayout) {
         val c = ui.card(root)
@@ -454,24 +675,5 @@ class ToolsTab(
             }
         }, 8)
         ui.put(c, res, 8)
-    }
-
-    // ======================================================= VĂN KHẤN
-    private fun buildPrayer(root: LinearLayout) {
-        val c = ui.card(root)
-        c.addView(ui.tv("🙏 Văn Khấn Cổ Truyền (Offline)", 15f, Pal.AMBER, true))
-        val sp = Spinner(ctx)
-        sp.adapter = ArrayAdapter(ctx, android.R.layout.simple_spinner_dropdown_item,
-            listOf("Văn khấn Mùng 1 & Ngày Rằm", "Văn khấn Thần Tài - Thổ Địa", "Văn khấn Động Thổ / Xây Nhà"))
-        ui.put(c, sp, 8)
-        val txt = ui.tv(prayers[0], 12f, Color.parseColor("#334155"))
-        txt.background = ui.rect(Pal.AMBER_L, 12, Color.parseColor("#FDE68A"), 1)
-        txt.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10))
-        ui.put(c, txt, 8)
-        sp.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) { txt.text = prayers[pos] }
-            override fun onNothingSelected(p: AdapterView<*>?) {}
-        }
-        ui.put(c, ui.tv("Văn khấn mang tính tham khảo, có thể thay đổi theo phong tục từng gia đình.", 10f, Pal.SUB), 6)
     }
 }

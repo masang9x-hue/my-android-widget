@@ -180,6 +180,62 @@ object Lunar {
         return jdToDate(newMoon(k + off) + d - 1)
     }
 
+
+    val TERM_NAMES = arrayOf("Xuân Phân", "Thanh Minh", "Cốc Vũ", "Lập Hạ", "Tiểu Mãn", "Mang Chủng",
+        "Hạ Chí", "Tiểu Thử", "Đại Thử", "Lập Thu", "Xử Thử", "Bạch Lộ", "Thu Phân", "Hàn Lộ",
+        "Sương Giáng", "Lập Đông", "Tiểu Tuyết", "Đại Tuyết", "Đông Chí", "Tiểu Hàn", "Đại Hàn",
+        "Lập Xuân", "Vũ Thủy", "Kinh Trập")
+
+    private fun sunIdx24(jdn: Int): Int {
+        val t = (jdn - 2451545.5 - TZ / 24) / 36525; val t2 = t * t; val dr = PI / 180
+        val m = 357.52910 + 35999.05030 * t - 0.0001559 * t2 - 0.00000048 * t * t2
+        val l0 = 280.46645 + 36000.76983 * t + 0.0003032 * t2
+        var dl = (1.914600 - 0.004817 * t - 0.000014 * t2) * sin(dr * m)
+        dl += (0.019993 - 0.000101 * t) * sin(dr * 2 * m) + 0.000290 * sin(dr * 3 * m)
+        var l = (l0 + dl) * dr
+        l -= PI * 2 * floor(l / (PI * 2))
+        return floor(l / PI * 12).toInt()
+    }
+
+    /** 24 tiết khí trong một năm dương lịch: mỗi phần tử là [chỉ số tiết, ngày, tháng, năm]. */
+    fun solarTerms(year: Int): List<IntArray> {
+        val out = ArrayList<IntArray>()
+        val start = jd(1, 1, year)
+        val end = jd(31, 12, year)
+        var prev = sunIdx24(start)
+        for (j in start..end) {
+            val nxt = sunIdx24(j + 1)
+            if (nxt != prev) {
+                val dt = jdToDate(j)
+                out.add(intArrayOf(nxt, dt[0], dt[1], dt[2]))
+            }
+            prev = nxt
+        }
+        return out
+    }
+
+    /** Giờ Hoàng đạo đang diễn ra hoặc kế tiếp của một ngày (theo chi của ngày). */
+    fun gioHdText(chiD: Int, hour: Int): String {
+        val parts = GIO_HD[chiD % 6].split(", ")
+        val re = Regex("\\((\\d+)-(\\d+)h\\)")
+        var cur: String? = null
+        var next: String? = null
+        var best = 99
+        for (p in parts) {
+            val m = re.find(p) ?: continue
+            val s = m.groupValues[1].toInt()
+            val e = m.groupValues[2].toInt()
+            val inside = if (s < e) (hour >= s && hour < e) else (hour >= s || hour < e)
+            if (inside) {
+                cur = p
+            } else {
+                val dist = (s - hour + 24) % 24
+                if (dist > 0 && dist < best) { best = dist; next = p }
+            }
+        }
+        return if (cur != null) "Đang là giờ Hoàng đạo: $cur" else "Giờ Hoàng đạo kế tiếp: ${next ?: parts[0]}"
+    }
+
     fun yearCanChi(lunarYear: Int) = "${CAN[(lunarYear + 6) % 10]} ${CHI[(lunarYear + 8) % 12]}"
 
     fun analyze(d: Int, mo: Int, y: Int): DayInfo {

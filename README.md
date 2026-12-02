@@ -7,3 +7,11 @@ Build APK:
 
 v3.1: tự lấy vị trí GPS để cập nhật thời tiết; deep link tự nhận ứng dụng Đồng hồ/Thời tiết/Lịch mặc định của mọi hãng
 (Samsung, Xiaomi, Oppo, Realme, Vivo, Google...), có chọn ứng dụng thủ công trong Tiện ích.
+
+v3.3: Studio có chọn 2x1/4x1/4x2/4x3 xem mô phỏng, chọn màu bằng bảng màu, viền kính mờ/đổ bóng tùy chỉnh,
+hàng chân widget 4x3 (dự báo / chất lượng không khí + lời khuyên / cả hai / ẩn) có màu nền riêng,
+thư viện widget kèm ảnh demo và nút thêm vào màn hình.
+
+v3.4: thêm tab Phong thủy (chọn ngày theo mục đích, cung phi & hướng nhà, tuổi làm nhà, mệnh & màu hợp, hợp tuổi,
+24 tiết khí, lịch ngày giỗ, nhắc Mùng 1/Rằm/ngày lễ/ngày giỗ, văn khấn); hàng chân widget có chế độ Giờ Hoàng đạo & hướng xuất hành;
+widget kéo giãn tự do (tự đổi giao diện 2x1/4x1/4x2/4x3 theo kích thước, ẩn dải tuần thì co nhỏ hơn).

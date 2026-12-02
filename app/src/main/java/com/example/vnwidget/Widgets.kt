@@ -2,6 +2,7 @@ package com.example.vnwidget
 
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.os.Bundle
 import android.content.Context
 import android.content.Intent
 
@@ -16,6 +17,11 @@ open class BaseWidget : AppWidgetProvider() {
                 c.sendBroadcast(Intent(c, cls).setAction(ACTION_REFRESH))
             }
         }
+    }
+
+    override fun onAppWidgetOptionsChanged(context: Context, m: AppWidgetManager, id: Int, newOptions: Bundle) {
+        super.onAppWidgetOptionsChanged(context, m, id, newOptions)
+        Renderer.updateAll(context)
     }
 
     override fun onUpdate(context: Context, m: AppWidgetManager, ids: IntArray) {
