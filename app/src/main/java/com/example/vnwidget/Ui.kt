@@ -8,9 +8,11 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 
@@ -31,6 +33,29 @@ object Pal {
     val AMBER_L = Color.parseColor("#FFFBEB")
     val FIELD = Color.parseColor("#F8FAFC")
     val LINE = Color.parseColor("#CBD5E1")
+}
+
+/** Adapter có màu chữ rõ ràng (một số máy/chủ đề làm chữ Spinner bị trắng trên nền trắng). */
+class DarkAdapter(ctx: Context, items: List<String>) :
+    ArrayAdapter<String>(ctx, android.R.layout.simple_spinner_item, items) {
+    init {
+        setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+    }
+
+    override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+        val v = super.getView(position, convertView, parent) as TextView
+        v.setTextColor(Pal.DARK)
+        v.textSize = 14f
+        return v
+    }
+
+    override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
+        val v = super.getDropDownView(position, convertView, parent) as TextView
+        v.setTextColor(Pal.DARK)
+        v.setBackgroundColor(Color.WHITE)
+        v.textSize = 14f
+        return v
+    }
 }
 
 class Ui(val ctx: Context) {
@@ -69,7 +94,18 @@ class Ui(val ctx: Context) {
     fun row(): LinearLayout {
         val l = LinearLayout(ctx)
         l.orientation = LinearLayout.HORIZONTAL
+        l.isBaselineAligned = false
         return l
+    }
+
+    /** Ô chọn (Spinner) có nền bo góc và chữ đen rõ ràng. */
+    fun spinner(options: List<String>): Spinner {
+        val sp = Spinner(ctx)
+        sp.adapter = DarkAdapter(ctx, options)
+        sp.background = rect(Pal.FIELD, 12, Pal.LINE, 1)
+        sp.setPadding(dp(8), dp(8), dp(8), dp(8))
+        sp.setPopupBackgroundDrawable(rect(Color.WHITE, 12, Pal.BORDER, 1))
+        return sp
     }
 
     fun params(w: Int, h: Int, weight: Float = 0f, top: Int = 0, bottom: Int = 0, left: Int = 0, right: Int = 0): LinearLayout.LayoutParams {

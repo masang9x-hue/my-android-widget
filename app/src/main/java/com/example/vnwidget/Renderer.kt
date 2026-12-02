@@ -418,6 +418,17 @@ object Renderer {
             v.setTextViewText(R.id.aqi_advice, "🧭 Hỷ Thần: ${info.hy} • 💰 Tài Thần: ${info.tai}")
             vis(R.id.aqi_advice, true)
         }
+
+        // ---- Hiệu ứng thời tiết trên nền (mưa, tuyết, mây trôi) ----
+        val fxKind = if (p.getBoolean("fx_on", true)) Fx.kindFromPrefs(p) else "none"
+        val inset = (0.3f * st.radius * dm + 3f * dm).toInt()
+        v.setViewPadding(R.id.fx_box, inset, inset, inset, inset)
+        for (k in Fx.KINDS) vis(id(c, "fx_$k"), k == fxKind)
+        if (fxKind != "none") {
+            val fb = Fx.bitmap(fxKind, sz.first / 2, sz.second / 2, p.getInt("fx_alpha", 70), Fx.isLightBg(st.bg1, st.bg2))
+            v.setImageViewBitmap(id(c, "fx_${fxKind}_a"), fb)
+            v.setImageViewBitmap(id(c, "fx_${fxKind}_b"), fb)
+        }
         return v
     }
 }

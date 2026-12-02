@@ -265,6 +265,11 @@ class ToolsTab(
         return col
     }
 
+    private fun fxPreviewKind(): String {
+        if (!chk("fx_on", true)) return "none"
+        return Fx.demoKind(spin("fx_demo", 0)) ?: Fx.kindFromPrefs(prefs)
+    }
+
     private fun renderPreview() {
         if (!ready) return
         val s = styleNow()
@@ -281,6 +286,12 @@ class ToolsTab(
         img.scaleType = ImageView.ScaleType.FIT_XY
         img.setImageBitmap(Renderer.makeBg(sz.first, sz.second, s, sz.third, dens))
         frame.addView(img, FrameLayout.LayoutParams(ui.MATCH, ui.MATCH))
+        val fxKind = fxPreviewKind()
+        if (fxKind != "none") {
+            val inset = (0.3f * s.radius * dens + 3f * dens).toInt()
+            frame.addView(Fx.previewView(ctx, fxKind, sz.first / 2, sz.second / 2, sv("fx_alpha", 70),
+                Fx.isLightBg(s.bg1, s.bg2), inset), FrameLayout.LayoutParams(ui.MATCH, ui.MATCH))
+        }
         frame.addView(previewContent(kind, s), FrameLayout.LayoutParams(ui.MATCH, ui.MATCH))
         previewHost.addView(frame, FrameLayout.LayoutParams(ui.dp(wDp.toInt()), ui.dp(hDp.toInt()), Gravity.CENTER))
     }
@@ -376,8 +387,7 @@ class ToolsTab(
 
     private fun spinner(parent: LinearLayout, key: String, label: String, options: List<String>, def: Int) {
         ui.put(parent, ui.tv(label, 12f, Pal.SUB, true), 8)
-        val sp = Spinner(ctx)
-        sp.adapter = ArrayAdapter(ctx, android.R.layout.simple_spinner_dropdown_item, options)
+        val sp = ui.spinner(options)
         sp.setSelection(prefs.getInt(key, def).coerceIn(0, options.size - 1))
         sp.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) { renderPreview() }
@@ -483,7 +493,13 @@ class ToolsTab(
         slider(c, "date_sp", "Cỡ chữ ngày tháng", 9, 22, 15, "sp")
         slider(c, "scale", "Tỷ lệ các chữ còn lại", 80, 130, 100, "%")
 
-        section(c, "6. Hiển thị")
+        section(c, "6. Hiệu ứng thời tiết trên nền widget")
+        check(c, "fx_on", "Bật hiệu ứng (mưa rơi, tuyết rơi, mây trôi, sương mù)", true)
+        slider(c, "fx_alpha", "Độ đậm hiệu ứng", 20, 100, 70, "%")
+        spinner(c, "fx_demo", "Xem thử trong khung mô phỏng", Fx.NAMES, 0)
+        ui.put(c, ui.tv("Mưa nhỏ: hạt mịn, rơi chậm • Mưa to: vệt lớn, rơi nhanh • Báo tuyết: bông tuyết rơi • Có mây: mây trôi. Chỉ chạy khi widget đang hiện trên màn hình chính, tắt đi nếu muốn tiết kiệm pin.", 10f, Pal.SUB), 4)
+
+        section(c, "7. Hiển thị")
         check(c, "h24", "Đồng hồ 24 giờ", true)
         check(c, "sec", "Hiện giây", false)
         check(c, "show_greet", "Lời chào theo buổi", true)
@@ -492,7 +508,7 @@ class ToolsTab(
         check(c, "show_week", "Dải lịch tuần", true)
         check(c, "show_extra", "Chỉ số thời tiết (ẩm, gió, UV, cảm giác)", true)
 
-        section(c, "7. Vị trí thời tiết")
+        section(c, "8. Vị trí thời tiết")
         check(c, "auto_gps", "📍 Tự động lấy vị trí GPS để cập nhật thời tiết", false)
         ui.put(c, ui.btn("📍 Lấy vị trí hiện tại ngay", Pal.GREEN) { fetchGps() }, 6)
         ui.put(c, ui.btn("🛰️ Cho phép cập nhật vị trí nền (Luôn cho phép)", Pal.INDIGO_L, Pal.INDIGO) { askBackground() }, 6)
@@ -508,7 +524,7 @@ class ToolsTab(
         ll.addView(lonEdit, ui.params(0, ui.WRAP, 1f))
         ui.put(c, ll, 6)
 
-        section(c, "8. Ứng dụng mở khi chạm vào widget")
+        section(c, "9. Ứng dụng mở khi chạm vào widget")
         ui.put(c, ui.tv("Để \"Tự động\" là đúng cho hầu hết máy (Samsung, Xiaomi, Oppo, Realme, Vivo...). Nếu chạm mà mở sai ứng dụng, hãy chọn thủ công.", 10f, Pal.SUB), 2)
         appPicker(c, "Chạm vào giờ → mở:", "app_clock")
         appPicker(c, "Chạm vào thời tiết → mở:", "app_weather")
@@ -582,8 +598,7 @@ class ToolsTab(
         val names = ArrayList<String>()
         names.add("Tự động (khuyên dùng)")
         for (a in apps) names.add(a.first)
-        val sp = Spinner(ctx)
-        sp.adapter = ArrayAdapter(ctx, android.R.layout.simple_spinner_dropdown_item, names)
+        val sp = ui.spinner(names)
         val cur = prefs.getString(key, "") ?: ""
         val idx = apps.indexOfFirst { it.second == cur }
         sp.setSelection(if (idx >= 0) idx + 1 else 0)

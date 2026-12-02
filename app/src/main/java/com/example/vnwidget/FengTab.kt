@@ -113,11 +113,7 @@ class FengTab(
         return t
     }
 
-    private fun spinnerOf(options: List<String>): Spinner {
-        val sp = Spinner(ctx)
-        sp.adapter = ArrayAdapter(ctx, android.R.layout.simple_spinner_dropdown_item, options)
-        return sp
-    }
+    private fun spinnerOf(options: List<String>): Spinner = ui.spinner(options)
 
     // ======================================================= CHỌN NGÀY THEO MỤC ĐÍCH
     private fun buildPick(root: LinearLayout) {

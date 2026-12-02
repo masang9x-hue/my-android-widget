@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/fx_box" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ViewFlipper android:id="@+id/fx_rain1" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:autoStart="true" android:flipInterval="2400"
+        android:inAnimation="@anim/fx_dn_in_2400" android:outAnimation="@anim/fx_dn_out_2400"
+        android:visibility="gone">
+        <ImageView android:id="@+id/fx_rain1_a" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+        <ImageView android:id="@+id/fx_rain1_b" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+    </ViewFlipper>
+    <ViewFlipper android:id="@+id/fx_rain2" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:autoStart="true" android:flipInterval="1500"
+        android:inAnimation="@anim/fx_dn_in_1500" android:outAnimation="@anim/fx_dn_out_1500"
+        android:visibility="gone">
+        <ImageView android:id="@+id/fx_rain2_a" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+        <ImageView android:id="@+id/fx_rain2_b" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+    </ViewFlipper>
+    <ViewFlipper android:id="@+id/fx_rain3" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:autoStart="true" android:flipInterval="900"
+        android:inAnimation="@anim/fx_dn_in_900" android:outAnimation="@anim/fx_dn_out_900"
+        android:visibility="gone">
+        <ImageView android:id="@+id/fx_rain3_a" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+        <ImageView android:id="@+id/fx_rain3_b" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+    </ViewFlipper>
+    <ViewFlipper android:id="@+id/fx_snow" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:autoStart="true" android:flipInterval="6000"
+        android:inAnimation="@anim/fx_dn_in_6000" android:outAnimation="@anim/fx_dn_out_6000"
+        android:visibility="gone">
+        <ImageView android:id="@+id/fx_snow_a" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+        <ImageView android:id="@+id/fx_snow_b" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+    </ViewFlipper>
+    <ViewFlipper android:id="@+id/fx_cloud" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:autoStart="true" android:flipInterval="22000"
+        android:inAnimation="@anim/fx_hz_in_22000" android:outAnimation="@anim/fx_hz_out_22000"
+        android:visibility="gone">
+        <ImageView android:id="@+id/fx_cloud_a" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+        <ImageView android:id="@+id/fx_cloud_b" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+    </ViewFlipper>
+    <ViewFlipper android:id="@+id/fx_fog" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:autoStart="true" android:flipInterval="34000"
+        android:inAnimation="@anim/fx_hz_in_34000" android:outAnimation="@anim/fx_hz_out_34000"
+        android:visibility="gone">
+        <ImageView android:id="@+id/fx_fog_a" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+        <ImageView android:id="@+id/fx_fog_b" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+    </ViewFlipper>
+</FrameLayout>

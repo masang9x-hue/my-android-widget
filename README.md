@@ -15,3 +15,6 @@ thư viện widget kèm ảnh demo và nút thêm vào màn hình.
 v3.4: thêm tab Phong thủy (chọn ngày theo mục đích, cung phi & hướng nhà, tuổi làm nhà, mệnh & màu hợp, hợp tuổi,
 24 tiết khí, lịch ngày giỗ, nhắc Mùng 1/Rằm/ngày lễ/ngày giỗ, văn khấn); hàng chân widget có chế độ Giờ Hoàng đạo & hướng xuất hành;
 widget kéo giãn tự do (tự đổi giao diện 2x1/4x1/4x2/4x3 theo kích thước, ẩn dải tuần thì co nhỏ hơn).
+
+v3.5: sửa chữ trong các ô chọn (Spinner) bị trống, hàng nhập liệu không còn bị cắt;
+thêm hiệu ứng thời tiết trên nền widget (mưa nhỏ/vừa/to, tuyết rơi, mây trôi, sương mù) kèm xem thử trong Studio.
