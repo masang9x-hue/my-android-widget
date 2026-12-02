@@ -420,7 +420,6 @@ object Renderer {
         }
 
         // ---- Hiệu ứng thời tiết trên nền (mưa, tuyết, mây trôi) ----
-                // ---- Hiệu ứng thời tiết trên nền (mưa, tuyết, mây trôi) ----
         val fxKind = if (p.getBoolean("fx_on", true)) Fx.kindFromPrefs(p) else "none"
         for (k in Fx.KINDS) vis(id(c, "fx_$k"), k == fxKind)
         var inset = 0
@@ -435,7 +434,6 @@ object Renderer {
             for (i in 0 until count) v.setImageViewBitmap(id(c, "fx_${fxKind}_${letters[i]}"), fr[i % fr.size])
         }
         v.setViewPadding(R.id.fx_box, inset, inset, inset, inset)
-        }
         return v
     }
 }

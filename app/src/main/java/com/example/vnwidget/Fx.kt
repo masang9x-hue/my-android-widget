@@ -57,6 +57,7 @@ object Fx {
     /** Mây và sương mù chuyển cảnh bằng mờ dần (4 khung, viền mềm bo góc); mưa và tuyết trượt liên tục. */
     fun fade(kind: String): Boolean = kind == "cloud" || kind == "fog"
 
+    /** Thời gian (ms): với mưa/tuyết là một vòng trượt; với mây/sương là thời gian chuyển giữa hai khung. */
     fun durationMs(kind: String): Long = when (kind) {
         "rain1" -> 2400L
         "rain2" -> 1500L
@@ -73,6 +74,7 @@ object Fx {
 
     private fun withA(color: Int, a: Int): Int = (a.coerceIn(0, 255) shl 24) or (color and 0x00FFFFFF)
 
+    /** Một khung hiệu ứng (lặp liền mạch). shift = độ lệch ngang, chỉ dùng cho mây và sương mù. */
     private fun tile(kind: String, w: Int, h: Int, alphaPct: Int, lightBg: Boolean, shift: Float): Bitmap {
         val bmp = Bitmap.createBitmap(maxOf(w, 8), maxOf(h, 8), Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
@@ -86,6 +88,7 @@ object Fx {
 
         when (kind) {
             "rain1", "rain2", "rain3" -> {
+                // [diện tích mỗi hạt, độ dài vệt, độ dày]
                 val cfg = when (kind) {
                     "rain1" -> floatArrayOf(1800f, 10f, 1.2f)
                     "rain2" -> floatArrayOf(1100f, 18f, 1.8f)
@@ -123,6 +126,7 @@ object Fx {
                 }
             }
             else -> {
+                // mây trôi / sương mù: các cụm mờ, lặp theo chiều ngang
                 val base = if (lightBg) Color.parseColor("#64748B") else Color.WHITE
                 paint.style = Paint.Style.FILL
                 val fog = kind == "fog"
@@ -151,7 +155,7 @@ object Fx {
         return bmp
     }
 
-    /** Làm mềm cả 4 cạnh và bo góc theo bán kính widget (mây, sương mù). */
+    /** Làm mềm cả 4 cạnh và bo góc theo bán kính widget (dùng cho mây, sương mù). */
     private fun softMask(bmp: Bitmap, radiusPx: Float, featherPx: Float) {
         val f = maxOf(featherPx, 1f)
         val w = bmp.width
@@ -169,7 +173,7 @@ object Fx {
         mask.recycle()
     }
 
-    /** Làm mềm hai cạnh trái/phải (mưa, tuyết vì chúng trượt theo chiều dọc). */
+    /** Làm mềm hai cạnh trái/phải (dùng cho mưa, tuyết vì chúng trượt theo chiều dọc). */
     private fun softSides(bmp: Bitmap, featherPx: Float) {
         val w = bmp.width.toFloat()
         val h = bmp.height.toFloat()
@@ -182,7 +186,7 @@ object Fx {
         Canvas(bmp).drawRect(0f, 0f, w, h, p)
     }
 
-    /** 4 khung (mây, sương mù) hoặc 1 khung lặp (mưa, tuyết). */
+    /** Các khung hình của hiệu ứng: 4 khung (mây, sương mù) hoặc 1 khung lặp (mưa, tuyết). */
     fun frames(kind: String, w: Int, h: Int, alphaPct: Int, lightBg: Boolean, radiusPx: Float, softPct: Int): List<Bitmap> {
         val feather = minOf(w, h) * 0.28f * softPct.coerceIn(0, 100) / 100f
         if (fade(kind)) {
@@ -199,7 +203,7 @@ object Fx {
         return listOf(b)
     }
 
-    /** Khung xem trước trong app. */
+    /** Khung xem trước trong app: ViewFlipper chạy giống cách widget chạy. */
     fun previewView(ctx: Context, kind: String, w: Int, h: Int, alphaPct: Int, lightBg: Boolean,
                     radiusPx: Float, softPct: Int, insetPx: Int): View {
         val box = FrameLayout(ctx)

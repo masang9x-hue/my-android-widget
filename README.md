@@ -18,3 +18,5 @@ widget kéo giãn tự do (tự đổi giao diện 2x1/4x1/4x2/4x3 theo kích th
 
 v3.5: sửa chữ trong các ô chọn (Spinner) bị trống, hàng nhập liệu không còn bị cắt;
 thêm hiệu ứng thời tiết trên nền widget (mưa nhỏ/vừa/to, tuyết rơi, mây trôi, sương mù) kèm xem thử trong Studio.
+
+v3.6: hiệu ứng thời tiết có mép mờ (feather), hòa vào nền và không lộ góc vuông; hiệu ứng phủ kín khung widget.

@@ -29,7 +29,7 @@
         <ImageView android:id="@+id/fx_snow_a" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
         <ImageView android:id="@+id/fx_snow_b" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
     </ViewFlipper>
-        <ViewFlipper android:id="@+id/fx_cloud" android:layout_width="match_parent" android:layout_height="match_parent"
+    <ViewFlipper android:id="@+id/fx_cloud" android:layout_width="match_parent" android:layout_height="match_parent"
         android:autoStart="true" android:flipInterval="5000"
         android:inAnimation="@anim/fx_fade_in_5000" android:outAnimation="@anim/fx_fade_out_5000"
         android:visibility="gone">
