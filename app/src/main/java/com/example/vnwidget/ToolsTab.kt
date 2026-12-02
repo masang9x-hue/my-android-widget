@@ -496,6 +496,7 @@ class ToolsTab(
         section(c, "6. Hiệu ứng thời tiết trên nền widget")
         check(c, "fx_on", "Bật hiệu ứng (mưa rơi, tuyết rơi, mây trôi, sương mù)", true)
         slider(c, "fx_alpha", "Độ đậm hiệu ứng", 20, 100, 70, "%")
+                slider(c, "fx_soft", "Độ mềm viền hiệu ứng (bo góc theo widget)", 0, 100, 50, "%")
         spinner(c, "fx_demo", "Xem thử trong khung mô phỏng", Fx.NAMES, 0)
         ui.put(c, ui.tv("Mưa nhỏ: hạt mịn, rơi chậm • Mưa to: vệt lớn, rơi nhanh • Báo tuyết: bông tuyết rơi • Có mây: mây trôi. Chỉ chạy khi widget đang hiện trên màn hình chính, tắt đi nếu muốn tiết kiệm pin.", 10f, Pal.SUB), 4)
 
