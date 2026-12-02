@@ -288,13 +288,13 @@ class ToolsTab(
         frame.addView(img, FrameLayout.LayoutParams(ui.MATCH, ui.MATCH))
         val fxKind = fxPreviewKind()
         if (fxKind != "none") {
-            val inset = (0.3f * s.radius * dens + 3f * dens).toInt()
-            frame.addView(Fx.previewView(ctx, fxKind, sz.first / 2, sz.second / 2, sv("fx_alpha", 70),
-                Fx.isLightBg(s.bg1, s.bg2), inset), FrameLayout.LayoutParams(ui.MATCH, ui.MATCH))
+            val fw = sz.first / 2
+            val fh = sz.second / 2
+            val rPx = s.radius * dens * (fw.toFloat() / sz.third)
+            val inset = if (Fx.fade(fxKind)) 0 else (0.3f * s.radius * dens + 3f * dens).toInt()
+            frame.addView(Fx.previewView(ctx, fxKind, fw, fh, sv("fx_alpha", 70), Fx.isLightBg(s.bg1, s.bg2),
+                rPx, sv("fx_soft", 50), inset), FrameLayout.LayoutParams(ui.MATCH, ui.MATCH))
         }
-        frame.addView(previewContent(kind, s), FrameLayout.LayoutParams(ui.MATCH, ui.MATCH))
-        previewHost.addView(frame, FrameLayout.LayoutParams(ui.dp(wDp.toInt()), ui.dp(hDp.toInt()), Gravity.CENTER))
-    }
 
     private fun updateKindButtons() {
         for ((k, t) in kindButtons) {
