@@ -29,18 +29,22 @@
         <ImageView android:id="@+id/fx_snow_a" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
         <ImageView android:id="@+id/fx_snow_b" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
     </ViewFlipper>
-    <ViewFlipper android:id="@+id/fx_cloud" android:layout_width="match_parent" android:layout_height="match_parent"
-        android:autoStart="true" android:flipInterval="22000"
-        android:inAnimation="@anim/fx_hz_in_22000" android:outAnimation="@anim/fx_hz_out_22000"
+        <ViewFlipper android:id="@+id/fx_cloud" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:autoStart="true" android:flipInterval="5000"
+        android:inAnimation="@anim/fx_fade_in_5000" android:outAnimation="@anim/fx_fade_out_5000"
         android:visibility="gone">
         <ImageView android:id="@+id/fx_cloud_a" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
         <ImageView android:id="@+id/fx_cloud_b" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+        <ImageView android:id="@+id/fx_cloud_c" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+        <ImageView android:id="@+id/fx_cloud_d" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
     </ViewFlipper>
     <ViewFlipper android:id="@+id/fx_fog" android:layout_width="match_parent" android:layout_height="match_parent"
-        android:autoStart="true" android:flipInterval="34000"
-        android:inAnimation="@anim/fx_hz_in_34000" android:outAnimation="@anim/fx_hz_out_34000"
+        android:autoStart="true" android:flipInterval="7000"
+        android:inAnimation="@anim/fx_fade_in_7000" android:outAnimation="@anim/fx_fade_out_7000"
         android:visibility="gone">
         <ImageView android:id="@+id/fx_fog_a" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
         <ImageView android:id="@+id/fx_fog_b" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+        <ImageView android:id="@+id/fx_fog_c" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+        <ImageView android:id="@+id/fx_fog_d" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
     </ViewFlipper>
 </FrameLayout>
