@@ -20,3 +20,8 @@ v3.5: sửa chữ trong các ô chọn (Spinner) bị trống, hàng nhập li�
 thêm hiệu ứng thời tiết trên nền widget (mưa nhỏ/vừa/to, tuyết rơi, mây trôi, sương mù) kèm xem thử trong Studio.
 
 v3.6: hiệu ứng thời tiết có mép mờ (feather), hòa vào nền và không lộ góc vuông; hiệu ứng phủ kín khung widget.
+
+v4.0: Thư viện widget mở rộng (15 kiểu mới: 2x2, 4x2, 4x3, 4x4) với ảnh xem trước là widget thật;
+giao diện chung Sáng/Tối/Trong suốt/Kính lỏng; tâm trạng thời tiết (nền tự đổi); phông chữ số riêng cho giờ và nhiệt độ
+(LCD 7 đoạn, Tektur, Jura, Pixel, Rỗng ruột, Khung 3D, Neon, Cao hẹp), chọn riêng theo từng kiểu widget.
+Phông và giấy phép: app/src/main/assets/licenses.
