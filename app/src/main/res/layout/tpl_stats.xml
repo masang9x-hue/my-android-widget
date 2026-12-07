@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+<ImageView android:id="@+id/bg_img" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/tpl_bg_default" />
+<include layout="@layout/widget_fx" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:paddingLeft="12dp" android:paddingTop="12dp" android:paddingRight="12dp" android:paddingBottom="12dp" android:orientation="vertical">
+<LinearLayout android:id="@+id/clock_area" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+<TextClock android:id="@+id/ts_clock" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_vertical" android:format12Hour="HH:mm" android:format24Hour="HH:mm" android:textSize="30sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:textStyle="bold" />
+<TextClock android:id="@+id/ts_clock_f1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_vertical" android:format12Hour="HH:mm" android:format24Hour="HH:mm" android:textSize="30sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:fontFamily="@font/ls_lcd" android:visibility="gone" />
+<TextClock android:id="@+id/ts_clock_f2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_vertical" android:format12Hour="HH:mm" android:format24Hour="HH:mm" android:textSize="30sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:fontFamily="@font/tektur" android:visibility="gone" />
+<TextClock android:id="@+id/ts_clock_f3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_vertical" android:format12Hour="HH:mm" android:format24Hour="HH:mm" android:textSize="30sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:fontFamily="@font/jura" android:visibility="gone" />
+<TextClock android:id="@+id/ts_clock_f4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_vertical" android:format12Hour="HH:mm" android:format24Hour="HH:mm" android:textSize="30sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:fontFamily="@font/pixelify" android:visibility="gone" />
+<TextClock android:id="@+id/ts_clock_f5" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_vertical" android:format12Hour="HH:mm" android:format24Hour="HH:mm" android:textSize="30sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:fontFamily="@font/silkscreen" android:visibility="gone" />
+<TextClock android:id="@+id/ts_clock_f6" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_vertical" android:format12Hour="HH:mm" android:format24Hour="HH:mm" android:textSize="30sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:fontFamily="@font/ls_hollow" android:visibility="gone" />
+<TextClock android:id="@+id/ts_clock_f7" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_vertical" android:format12Hour="HH:mm" android:format24Hour="HH:mm" android:textSize="30sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:fontFamily="@font/ls_wire3d" android:visibility="gone" />
+<TextClock android:id="@+id/ts_clock_f8" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_vertical" android:format12Hour="HH:mm" android:format24Hour="HH:mm" android:textSize="30sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:fontFamily="@font/ls_neon" android:visibility="gone" />
+<TextClock android:id="@+id/ts_clock_f9" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_vertical" android:format12Hour="HH:mm" android:format24Hour="HH:mm" android:textSize="30sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:fontFamily="@font/big_shoulders" android:visibility="gone" />
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginLeft="8dp" android:layout_marginTop="0dp" android:layout_marginRight="0dp" android:layout_marginBottom="0dp" android:orientation="vertical">
+<TextView android:id="@+id/ts_date" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="end" android:textSize="12sp" android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end" android:text="Thứ Năm, 3 Thg 12" android:textStyle="bold" />
+<TextView android:id="@+id/ts_lunar" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="end" android:textSize="10sp" android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end" android:text="25/10 ÂL • Bính Ngọ" />
+</LinearLayout>
+</LinearLayout>
+<include layout="@layout/widget_week" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginLeft="0dp" android:layout_marginTop="6dp" android:layout_marginRight="0dp" android:layout_marginBottom="0dp" android:orientation="horizontal">
+<FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginLeft="2dp" android:layout_marginTop="0dp" android:layout_marginRight="2dp" android:layout_marginBottom="0dp">
+<ImageView android:id="@+id/ts0_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/bg_tile_default" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:paddingLeft="8dp" android:paddingTop="8dp" android:paddingRight="8dp" android:paddingBottom="8dp" android:gravity="center_vertical" android:orientation="vertical">
+<TextView android:id="@+id/ts0_l" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="9sp" android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end" android:text="PIN" android:textStyle="bold" />
+<TextView android:id="@+id/ts0_v" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end" android:text="50%" android:textStyle="bold" />
+<ProgressBar android:id="@+id/ts0_p" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="4dp" android:max="100" android:progress="50" android:progressTint="#10B981" android:progressBackgroundTint="#33FFFFFF" android:layout_marginTop="3dp" />
+</LinearLayout>
+</FrameLayout>
+<FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginLeft="2dp" android:layout_marginTop="0dp" android:layout_marginRight="2dp" android:layout_marginBottom="0dp">
+<ImageView android:id="@+id/ts1_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/bg_tile_default" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:paddingLeft="8dp" android:paddingTop="8dp" android:paddingRight="8dp" android:paddingBottom="8dp" android:gravity="center_vertical" android:orientation="vertical">
+<TextView android:id="@+id/ts1_l" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="9sp" android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end" android:text="RAM" android:textStyle="bold" />
+<TextView android:id="@+id/ts1_v" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end" android:text="75%" android:textStyle="bold" />
+<ProgressBar android:id="@+id/ts1_p" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="4dp" android:max="100" android:progress="50" android:progressTint="#8B5CF6" android:progressBackgroundTint="#33FFFFFF" android:layout_marginTop="3dp" />
+</LinearLayout>
+</FrameLayout>
+<FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginLeft="2dp" android:layout_marginTop="0dp" android:layout_marginRight="2dp" android:layout_marginBottom="0dp">
+<ImageView android:id="@+id/ts2_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/bg_tile_default" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:paddingLeft="8dp" android:paddingTop="8dp" android:paddingRight="8dp" android:paddingBottom="8dp" android:gravity="center_vertical" android:orientation="vertical">
+<TextView android:id="@+id/ts2_l" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="9sp" android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end" android:text="BỘ NHỚ" android:textStyle="bold" />
+<TextView android:id="@+id/ts2_v" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end" android:text="42%" android:textStyle="bold" />
+<ProgressBar android:id="@+id/ts2_p" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="4dp" android:max="100" android:progress="50" android:progressTint="#3B82F6" android:progressBackgroundTint="#33FFFFFF" android:layout_marginTop="3dp" />
+</LinearLayout>
+</FrameLayout>
+<FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginLeft="2dp" android:layout_marginTop="0dp" android:layout_marginRight="2dp" android:layout_marginBottom="0dp">
+<ImageView android:id="@+id/ts3_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/bg_tile_default" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:paddingLeft="8dp" android:paddingTop="8dp" android:paddingRight="8dp" android:paddingBottom="8dp" android:gravity="center_vertical" android:orientation="vertical">
+<TextView android:id="@+id/ts3_l" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="9sp" android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end" android:text="NHIỆT PIN" android:textStyle="bold" />
+<TextView android:id="@+id/ts3_v" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end" android:text="33°C" android:textStyle="bold" />
+<ProgressBar android:id="@+id/ts3_p" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="4dp" android:max="100" android:progress="50" android:progressTint="#F97316" android:progressBackgroundTint="#33FFFFFF" android:layout_marginTop="3dp" />
+</LinearLayout>
+</FrameLayout>
+</LinearLayout>
+</LinearLayout>
+</FrameLayout>
