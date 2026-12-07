@@ -9,8 +9,8 @@ android {
         applicationId = "com.example.vnwidget"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "3.6"
+        versionCode = 10
+        versionName = "4.0"
     }
     buildTypes {
         release {
