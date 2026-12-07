@@ -47,7 +47,7 @@ object Renderer {
         Target(Widget2x1::class.java, R.layout.widget_2x1, "2x1")
     )
 
-    private fun layoutFor(kind: String): Int = when (kind) {
+    fun layoutFor(kind: String): Int = when (kind) {
         "4x3" -> R.layout.widget_4x3
         "4x2" -> R.layout.widget_4x2
         "4x1" -> R.layout.widget_4x1
@@ -80,11 +80,16 @@ object Renderer {
                 m.updateAppWidget(id, build(c, layoutFor(kind), kind))
             }
         }
+        for (t in Tpl.ALL) {
+            for (wid in m.getAppWidgetIds(ComponentName(c, t.cls))) {
+                m.updateAppWidget(wid, Tpl.build(c, t.key))
+            }
+        }
     }
 
-    private fun id(c: Context, name: String) = c.resources.getIdentifier(name, "id", c.packageName)
+    fun id(c: Context, name: String) = c.resources.getIdentifier(name, "id", c.packageName)
 
-    private fun withAlpha(color: Int, a: Int): Int = (a shl 24) or (color and 0x00FFFFFF)
+    fun withAlpha(color: Int, a: Int): Int = (a shl 24) or (color and 0x00FFFFFF)
 
     /** Đọc màu dạng #RRGGBB, sai định dạng thì dùng màu mặc định. */
     fun hexColor(s: String?, def: Int): Int {
@@ -108,7 +113,7 @@ object Renderer {
 
     fun styleFrom(p: SharedPreferences): Style {
         fun col(key: String, def: String): Int = hexColor(p.getString(key, def), Color.parseColor(def))
-        return Style(
+        val base = Style(
             bg1 = col("col_bg1", "#6EC1F2"), bg2 = col("col_bg2", "#3B82F6"),
             clock = col("col_clock", "#0F172A"), temp = col("col_temp", "#0F172A"), text = col("col_date", "#0F172A"),
             opacity = p.getInt("bgop", 90), radius = p.getInt("radius", 26),
@@ -119,6 +124,7 @@ object Renderer {
             dateSp = p.getInt("date_sp", 15), scale = p.getInt("scale", 100),
             footColor = col("col_foot", "#FFFFFF"), footAlpha = p.getInt("foot_alpha", 35)
         )
+        return applyMood(p.getInt("mood", 0), p.getString("wjson", null), Calendar.getInstance().get(Calendar.HOUR_OF_DAY), base)
     }
 
     /** Kích thước bitmap nền: (rộng, cao, độ rộng widget thật ước tính tính bằng px). */
@@ -126,6 +132,8 @@ object Renderer {
         "4x3" -> Triple(640, 520, 1030f)
         "4x2" -> Triple(736, 400, 1030f)
         "4x1" -> Triple(736, 200, 1030f)
+        "2x2" -> Triple(360, 400, 500f)
+        "4x4" -> Triple(640, 680, 1030f)
         else -> Triple(520, 260, 500f)
     }
 
@@ -259,10 +267,14 @@ object Renderer {
         // ---- Đồng hồ ----
         val f = if (p.getBoolean("h24", true)) "HH:mm" else "hh:mm"
         val fmt = if (p.getBoolean("sec", false)) "$f:ss" else f
-        v.setCharSequence(R.id.clock, "setFormat24Hour", fmt)
-        v.setCharSequence(R.id.clock, "setFormat12Hour", fmt)
-        v.setTextColor(R.id.clock, st.clock)
-        v.setTextViewTextSize(R.id.clock, TypedValue.COMPLEX_UNIT_SP, st.clockSp * clockK)
+        val fontC = Fonts.index(p, "classic", true)
+        val fontT = Fonts.index(p, "classic", false)
+        val clockId = Fonts.show(c, v, "clock", fontC)
+        val tempId = Fonts.show(c, v, "w_temp", fontT)
+        v.setCharSequence(clockId, "setFormat24Hour", fmt)
+        v.setCharSequence(clockId, "setFormat12Hour", fmt)
+        v.setTextColor(clockId, st.clock)
+        v.setTextViewTextSize(clockId, TypedValue.COMPLEX_UNIT_SP, st.clockSp * clockK * Fonts.SCALE[fontC])
 
         // ---- Lời chào / ngày / âm lịch ----
         val h = now.get(Calendar.HOUR_OF_DAY)
@@ -331,8 +343,8 @@ object Renderer {
         v.setTextViewText(R.id.w_loc, "📍 $place")
         val iconSp = when (kind) { "2x1" -> 16f; "4x1" -> 20f; else -> 30f * sc }
         v.setTextViewTextSize(R.id.w_icon, TypedValue.COMPLEX_UNIT_SP, iconSp)
-        v.setTextViewTextSize(R.id.w_temp, TypedValue.COMPLEX_UNIT_SP, st.tempSp * tempK)
-        v.setTextColor(R.id.w_temp, st.temp)
+        v.setTextViewTextSize(tempId, TypedValue.COMPLEX_UNIT_SP, st.tempSp * tempK * Fonts.SCALE[fontT])
+        v.setTextColor(tempId, st.temp)
         v.setTextColor(R.id.w_icon, st.temp)
         t(R.id.w_desc, main, 12f); t(R.id.w_loc, sub, 11f); t(R.id.w_extra, sub, 10f)
         vis(R.id.w_extra, p.getBoolean("show_extra", true))
@@ -344,7 +356,7 @@ object Renderer {
             val code = cur.getInt("weather_code")
             val pr0 = dl.getJSONArray("precipitation_probability_max").optInt(0)
             v.setTextViewText(R.id.w_icon, Weather.icon(code))
-            v.setTextViewText(R.id.w_temp, "${Math.round(cur.getDouble("temperature_2m"))}°")
+            v.setTextViewText(tempId, "${Math.round(cur.getDouble("temperature_2m"))}°")
             v.setTextViewText(R.id.w_desc, "${Weather.desc(code)} • 💧$pr0%")
             v.setTextViewText(R.id.w_loc, "📍 $place • ↑${Math.round(dl.getJSONArray("temperature_2m_max").getDouble(0))}° ↓${Math.round(dl.getJSONArray("temperature_2m_min").getDouble(0))}°")
             val hum = cur.optDouble("relative_humidity_2m", -999.0)
@@ -419,9 +431,95 @@ object Renderer {
             vis(R.id.aqi_advice, true)
         }
 
-        // ---- Hiệu ứng thời tiết trên nền (mưa, tuyết, mây trôi) ----
+        applyFx(c, v, p, st, sz, dm)
+        return v
+    }
+
+    fun accDrawable(i: Int): Int = ACC[i.coerceIn(0, ACC.size - 1)]
+
+    // ------------------------------------------------------------------ tâm trạng thời tiết
+    val MOOD_NAMES = listOf("Tự chọn màu", "Theo thời tiết", "Nắng", "Mưa", "Dông", "Mây", "Tuyết", "Đêm")
+    private val MOOD = mapOf(
+        2 to listOf("#FDBA74", "#F59E0B", "#1F2937", "#7C2D12", "#3B2A1A"),
+        3 to listOf("#64748B", "#1E293B", "#FFFFFF", "#BAE6FD", "#E2E8F0"),
+        4 to listOf("#4C1D95", "#0F172A", "#FFFFFF", "#FDE047", "#E9D5FF"),
+        5 to listOf("#94A3B8", "#475569", "#FFFFFF", "#E2E8F0", "#F1F5F9"),
+        6 to listOf("#E0F2FE", "#93C5FD", "#0F172A", "#1D4ED8", "#1E3A8A"),
+        7 to listOf("#1E3A8A", "#020617", "#FFFFFF", "#C7D2FE", "#CBD5E1")
+    )
+
+    fun moodForCode(code: Int, hour: Int): Int {
+        val night = hour < 5 || hour >= 18
+        return when (code) {
+            0 -> if (night) 7 else 2
+            1, 2, 3, 45, 48 -> if (night) 7 else 5
+            in 51..67, in 80..82 -> 3
+            in 95..99 -> 4
+            in 71..77, 85, 86 -> 6
+            else -> if (night) 7 else 2
+        }
+    }
+
+    /** Ghi đè màu nền và chữ theo tâm trạng thời tiết (mood = 0: giữ màu tự chọn, 1: tự động theo thời tiết thật). */
+    fun applyMood(mood: Int, wjson: String?, hour: Int, s: Style): Style {
+        if (mood <= 0) return s
+        var m = mood
+        if (mood == 1) {
+            var code = -1
+            try {
+                if (wjson != null) code = JSONObject(wjson).getJSONObject("current").getInt("weather_code")
+            } catch (e: Exception) {
+            }
+            m = moodForCode(code, hour)
+        }
+        val pal = MOOD[m] ?: return s
+        return s.copy(bg1 = Color.parseColor(pal[0]), bg2 = Color.parseColor(pal[1]),
+            clock = Color.parseColor(pal[2]), temp = Color.parseColor(pal[3]), text = Color.parseColor(pal[4]))
+    }
+
+    /** Điền dải tuần T2..CN (kèm âm lịch) vào các id d0..d6 của widget_week. */
+    fun fillWeek(c: Context, v: RemoteViews, st: Style, accIdx: Int) {
+        val now = Calendar.getInstance()
+        val y = now.get(Calendar.YEAR)
+        val dw = now.get(Calendar.DAY_OF_WEEK)
+        val main = st.text
+        val sub = withAlpha(main, 190)
+        val sc = st.scale / 100f
+        val acc = ACC[accIdx.coerceIn(0, ACC.size - 1)]
+        val red = Color.parseColor("#DC2626")
+        fun t(viewId: Int, color: Int, sp: Float) {
+            v.setTextColor(viewId, color)
+            v.setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_SP, sp * sc)
+        }
+        val monday = (now.clone() as Calendar)
+        monday.add(Calendar.DAY_OF_MONTH, -((dw + 5) % 7))
+        for (i in 0..6) {
+            val day = (monday.clone() as Calendar)
+            day.add(Calendar.DAY_OF_MONTH, i)
+            val dd = day.get(Calendar.DAY_OF_MONTH)
+            val lu = Lunar.convert(dd, day.get(Calendar.MONTH) + 1, day.get(Calendar.YEAR))
+            val dow = day.get(Calendar.DAY_OF_WEEK)
+            val today = day.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR) && day.get(Calendar.YEAR) == y
+            val wId = id(c, "d${i}_w")
+            val dn = id(c, "d${i}_d")
+            val ln = id(c, "d${i}_l")
+            v.setTextViewText(wId, if (dow == 1) "CN" else "T$dow")
+            v.setTextViewText(dn, dd.toString())
+            v.setTextViewText(ln, lu.day.toString())
+            val c0 = if (today) Color.WHITE else if (dow == 1) red else sub
+            val c1 = if (today) Color.WHITE else if (dow == 1) red else main
+            val c2 = if (today) Color.WHITE else sub
+            t(wId, c0, 10f)
+            t(dn, c1, 17f)
+            t(ln, c2, 9f)
+            v.setInt(id(c, "d$i"), "setBackgroundResource", if (today) acc else 0)
+        }
+    }
+
+    /** Hiệu ứng thời tiết (mưa, tuyết, mây trôi, sương mù) trên nền; dùng chung cho mọi kiểu widget. */
+    fun applyFx(c: Context, v: RemoteViews, p: SharedPreferences, st: Style, sz: Triple<Int, Int, Float>, dm: Float) {
         val fxKind = if (p.getBoolean("fx_on", true)) Fx.kindFromPrefs(p) else "none"
-        for (k in Fx.KINDS) vis(id(c, "fx_$k"), k == fxKind)
+        for (k in Fx.KINDS) v.setViewVisibility(id(c, "fx_$k"), if (k == fxKind) View.VISIBLE else View.GONE)
         var inset = 0
         if (fxKind != "none") {
             val fw = sz.first / 2
@@ -434,6 +532,5 @@ object Renderer {
             for (i in 0 until count) v.setImageViewBitmap(id(c, "fx_${fxKind}_${letters[i]}"), fr[i % fr.size])
         }
         v.setViewPadding(R.id.fx_box, inset, inset, inset, inset)
-        return v
     }
 }

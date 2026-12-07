@@ -22,6 +22,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.RemoteViews
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Spinner
@@ -71,6 +72,7 @@ class ToolsTab(
     private var ready = false
     private var previewKind: String = prefs.getString("preview_kind", "4x3") ?: "4x3"
     private val previewHost = FrameLayout(ctx)
+    private val galleryBox = ui.col()
 
     init {
         val root = ui.col()
@@ -81,6 +83,7 @@ class ToolsTab(
         scroll.addView(root)
         ready = true
         renderPreview()
+        renderGallery()
     }
 
     fun view(): View = scroll
@@ -95,7 +98,10 @@ class ToolsTab(
     private fun spin(key: String, def: Int): Int = spinners[key]?.selectedItemPosition ?: def
     private fun chk(key: String, def: Boolean): Boolean = checks[key]?.isChecked ?: def
 
-    private fun styleNow(): Renderer.Style = Renderer.Style(
+    private fun styleNow(): Renderer.Style =
+        Renderer.applyMood(spin("mood", 0), prefs.getString("wjson", null), LocalTime.now().hour, styleRaw())
+
+    private fun styleRaw(): Renderer.Style = Renderer.Style(
         bg1 = hex("col_bg1"), bg2 = hex("col_bg2"), clock = hex("col_clock"), temp = hex("col_temp"), text = hex("col_date"),
         opacity = sv("bgop", 90), radius = maxOf(sv("radius", 26), Renderer.minRadiusDp(ctx)),
         borderStyle = spin("border_style", 2), borderW = sv("border_w", 2), borderColor = hex("col_border"),
@@ -496,14 +502,19 @@ class ToolsTab(
         slider(c, "date_sp", "Cỡ chữ ngày tháng", 9, 22, 15, "sp")
         slider(c, "scale", "Tỷ lệ các chữ còn lại", 80, 130, 100, "%")
 
-        section(c, "6. Hiệu ứng thời tiết trên nền widget")
+        section(c, "6. Phông chữ số (giờ & nhiệt độ)")
+        spinner(c, "font_clock", "Phông giờ (chung cho mọi widget)", Fonts.NAMES, 0)
+        spinner(c, "font_temp", "Phông nhiệt độ (chung cho mọi widget)", Fonts.NAMES, 0)
+        ui.put(c, ui.tv("Mỗi kiểu widget trong Thư viện có thể chọn phông riêng. LCD 7 đoạn thay cho DSEG7/Digital-7; Rỗng ruột, Khung 3D, Neon là phông tự tạo. Khung xem trước ở trên dùng phông mặc định, hãy xem phông thật trong Thư viện bên dưới.", 10f, Pal.SUB), 4)
+
+        section(c, "7. Hiệu ứng thời tiết trên nền widget")
         check(c, "fx_on", "Bật hiệu ứng (mưa rơi, tuyết rơi, mây trôi, sương mù)", true)
         slider(c, "fx_alpha", "Độ đậm hiệu ứng", 20, 100, 70, "%")
         slider(c, "fx_soft", "Độ mềm viền hiệu ứng (bo góc theo widget)", 0, 100, 50, "%")
         spinner(c, "fx_demo", "Xem thử trong khung mô phỏng", Fx.NAMES, 0)
         ui.put(c, ui.tv("Mưa nhỏ: hạt mịn, rơi chậm • Mưa to: vệt lớn, rơi nhanh • Báo tuyết: bông tuyết rơi • Có mây: mây trôi. Chỉ chạy khi widget đang hiện trên màn hình chính, tắt đi nếu muốn tiết kiệm pin.", 10f, Pal.SUB), 4)
 
-        section(c, "7. Hiển thị")
+        section(c, "8. Hiển thị")
         check(c, "h24", "Đồng hồ 24 giờ", true)
         check(c, "sec", "Hiện giây", false)
         check(c, "show_greet", "Lời chào theo buổi", true)
@@ -512,7 +523,7 @@ class ToolsTab(
         check(c, "show_week", "Dải lịch tuần", true)
         check(c, "show_extra", "Chỉ số thời tiết (ẩm, gió, UV, cảm giác)", true)
 
-        section(c, "8. Vị trí thời tiết")
+        section(c, "9. Vị trí thời tiết")
         check(c, "auto_gps", "📍 Tự động lấy vị trí GPS để cập nhật thời tiết", false)
         ui.put(c, ui.btn("📍 Lấy vị trí hiện tại ngay", Pal.GREEN) { fetchGps() }, 6)
         ui.put(c, ui.btn("🛰️ Cho phép cập nhật vị trí nền (Luôn cho phép)", Pal.INDIGO_L, Pal.INDIGO) { askBackground() }, 6)
@@ -528,7 +539,7 @@ class ToolsTab(
         ll.addView(lonEdit, ui.params(0, ui.WRAP, 1f))
         ui.put(c, ll, 6)
 
-        section(c, "9. Ứng dụng mở khi chạm vào widget")
+        section(c, "10. Ứng dụng mở khi chạm vào widget")
         ui.put(c, ui.tv("Để \"Tự động\" là đúng cho hầu hết máy (Samsung, Xiaomi, Oppo, Realme, Vivo...). Nếu chạm mà mở sai ứng dụng, hãy chọn thủ công.", 10f, Pal.SUB), 2)
         appPicker(c, "Chạm vào giờ → mở:", "app_clock")
         appPicker(c, "Chạm vào thời tiết → mở:", "app_weather")
@@ -557,6 +568,7 @@ class ToolsTab(
         BaseWidget.refreshAll(ctx)
         onSaved()
         ui.toast("✅ Đã lưu giao diện & cập nhật Widget!")
+        renderGallery()
     }
 
     // ======================================================= THƯ VIỆN WIDGET
@@ -569,31 +581,144 @@ class ToolsTab(
         }
     }
 
+    private class Theme(val name: String, val hex: List<String>, val bgop: Int, val bStyle: Int,
+                        val bAlpha: Int, val bW: Int, val bGlow: Int, val fAlpha: Int)
+
+    private val themes = listOf(
+        Theme("Sáng", listOf("#FFFFFF", "#E2E8F0", "#0F172A", "#EA580C", "#334155", "#CBD5E1", "#0F172A"), 95, 1, 80, 1, 40, 8),
+        Theme("Tối", listOf("#26262C", "#0B0B10", "#FFFFFF", "#FDE047", "#E2E8F0", "#FFFFFF", "#FFFFFF"), 96, 1, 18, 1, 40, 10),
+        Theme("Trong suốt", listOf("#FFFFFF", "#FFFFFF", "#FFFFFF", "#FDE047", "#FFFFFF", "#FFFFFF", "#FFFFFF"), 16, 1, 45, 1, 40, 14),
+        Theme("Kính lỏng", listOf("#FFFFFF", "#A5B4FC", "#FFFFFF", "#FDE047", "#FFFFFF", "#FFFFFF", "#FFFFFF"), 30, 2, 85, 2, 70, 18)
+    )
+
+    private fun setSlider(key: String, value: Int) {
+        val s = sliders[key] ?: return
+        s.sb.progress = (value - s.min).coerceIn(0, s.sb.max)
+    }
+
+    private fun applyTheme(th: Theme) {
+        val keys = listOf("col_bg1", "col_bg2", "col_clock", "col_temp", "col_date", "col_border", "col_foot")
+        for (i in keys.indices) hexes[keys[i]]?.setText(th.hex[i])
+        setSlider("bgop", th.bgop)
+        setSlider("border_alpha", th.bAlpha)
+        setSlider("border_w", th.bW)
+        setSlider("border_glow", th.bGlow)
+        setSlider("foot_alpha", th.fAlpha)
+        spinners["border_style"]?.setSelection(th.bStyle)
+        spinners["mood"]?.setSelection(0)
+        prefs.edit().putInt("mood", 0).apply()
+        save()
+    }
+
+    private class Item(val title: String, val desc: String, val size: String, val cls: Class<*>,
+                       val key: String?, val hasClock: Boolean, val hasTemp: Boolean, val rv: () -> RemoteViews)
+
+    private fun preview(rv: RemoteViews, wDp: Int, hDp: Int): View {
+        val dens = ctx.resources.displayMetrics.density
+        val screenDp = ctx.resources.displayMetrics.widthPixels / dens
+        val avail = minOf(344f, screenDp - 28f - 28f - 20f)
+        val k = if (wDp > avail) avail / wDp else 1f
+        val holder = FrameLayout(ctx)
+        val inner = FrameLayout(ctx)
+        try {
+            val v = rv.apply(ctx, inner)
+            inner.addView(v, FrameLayout.LayoutParams(ui.MATCH, ui.MATCH))
+        } catch (e: Exception) {
+            inner.addView(ui.tv("Không xem trước được", 11f, Color.WHITE), FrameLayout.LayoutParams(ui.WRAP, ui.WRAP, Gravity.CENTER))
+        }
+        inner.pivotX = 0f
+        inner.pivotY = 0f
+        inner.scaleX = k
+        inner.scaleY = k
+        holder.addView(inner, FrameLayout.LayoutParams(ui.dp(wDp), ui.dp(hDp)))
+        val box = FrameLayout(ctx)
+        box.addView(holder, FrameLayout.LayoutParams(ui.dp((wDp * k).toInt()), ui.dp((hDp * k).toInt()), Gravity.CENTER_HORIZONTAL))
+        return box
+    }
+
+    private fun fontPicker(parent: LinearLayout, label: String, prefKey: String, refresh: () -> Unit) {
+        ui.put(parent, ui.tv(label, 11f, Pal.SUB, true), 6)
+        val sp = ui.spinner(listOf("Theo cài đặt chung") + Fonts.NAMES)
+        sp.setSelection(prefs.getInt(prefKey, 0).coerceIn(0, Fonts.COUNT))
+        sp.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                if (pos != prefs.getInt(prefKey, 0)) {
+                    prefs.edit().putInt(prefKey, pos).apply()
+                    Renderer.updateAll(ctx)
+                    BaseWidget.refreshAll(ctx)
+                    refresh()
+                }
+            }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        ui.put(parent, sp, 2)
+    }
+
+    private fun addItem(item: Item, fontKey: String, showFonts: Boolean) {
+        val stage = ui.col()
+        stage.gravity = Gravity.CENTER_HORIZONTAL
+        stage.background = ui.rect(Color.parseColor("#1E293B"), 16)
+        stage.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8))
+        val dims = if (item.size == "2x1") Pair(165, 90) else if (item.size == "4x1") Pair(343, 90) else Tpl.sizeDp(item.size)
+        val fill = {
+            stage.removeAllViews()
+            stage.addView(preview(item.rv(), dims.first, dims.second), ui.params(ui.MATCH, ui.WRAP))
+        }
+        fill()
+        ui.put(galleryBox, stage, 14)
+        ui.put(galleryBox, ui.tv("${item.title}  •  ${item.size}", 13f, Pal.DARK, true), 6)
+        ui.put(galleryBox, ui.tv(item.desc, 11f, Pal.SUB), 0)
+        if (showFonts && item.hasClock) fontPicker(galleryBox, "Phông giờ của kiểu này", "fc_$fontKey") { fill() }
+        if (showFonts && item.hasTemp) fontPicker(galleryBox, "Phông nhiệt độ của kiểu này", "ft_$fontKey") { fill() }
+        ui.put(galleryBox, ui.btn("➕ Thêm vào màn hình", Pal.INDIGO_L, Pal.INDIGO) { pin(item.cls) }, 8)
+    }
+
+    private fun renderGallery() {
+        if (!ready) return
+        galleryBox.removeAllViews()
+        galleryBox.addView(ui.tv("NHÓM CỔ ĐIỂN – KÉO GIÃN TỰ DO (2x1 · 4x1 · 4x2 · 4x3)", 11f, Pal.INDIGO, true))
+        val fam = listOf(
+            Triple("2x1", "Gọn: giờ, ngày âm lịch và nhiệt độ.", Widget2x1::class.java),
+            Triple("4x1", "Dải ngang: giờ lớn, ngày, âm lịch Can Chi, thời tiết.", Widget4x1::class.java),
+            Triple("4x2", "Cân bằng: giờ, âm lịch, thời tiết và dải tuần.", Widget4x2::class.java),
+            Triple("4x3", "Đầy đủ: thêm dự báo, chất lượng không khí, giờ Hoàng đạo.", Widget4x3::class.java)
+        )
+        for ((i, f) in fam.withIndex()) {
+            val kind = f.first
+            addItem(Item("Cổ điển", f.second, kind, f.third, "classic", i == 0, i == 0) {
+                Renderer.build(ctx, Renderer.layoutFor(kind), kind)
+            }, "classic", i == 0)
+        }
+        galleryBox.addView(ui.tv("CÁC KIỂU KHÁC", 11f, Pal.INDIGO, true), ui.params(ui.MATCH, ui.WRAP, 0f, 22))
+        for (t in Tpl.ALL) {
+            addItem(Item(t.name, t.desc, t.size, t.cls, t.key, t.hasClock, t.hasTemp) { Tpl.build(ctx, t.key) }, t.key, true)
+        }
+    }
+
     private fun buildGallery(root: LinearLayout) {
         val c = ui.card(root)
         c.addView(ui.tv("🧩 Thư viện Widget – chọn để đặt", 15f, Pal.DARK, true))
-        c.addView(ui.tv("Xem ảnh demo từng kích thước, chạm \"Thêm vào màn hình\" để đặt ngay.", 11f, Pal.SUB))
-        val demos = listOf(
-            Demo("2x1 • Gọn", "Giờ, ngày – âm lịch và nhiệt độ trong một dải nhỏ.", R.drawable.preview_2x1, Widget2x1::class.java),
-            Demo("4x1 • Dải ngang", "Giờ lớn, ngày, âm lịch Can Chi và thời tiết.", R.drawable.preview_4x1, Widget4x1::class.java),
-            Demo("4x2 • Cân bằng", "Đầy đủ giờ, âm lịch, thời tiết và dải tuần.", R.drawable.preview_4x2, Widget4x2::class.java),
-            Demo("4x3 • Đầy đủ", "Thêm dự báo 3 ngày và chất lượng không khí.", R.drawable.preview_4x3, Widget4x3::class.java)
-        )
-        for (d in demos) {
-            val back = ui.col()
-            back.gravity = Gravity.CENTER_HORIZONTAL
-            back.background = ui.rect(Color.parseColor("#1E293B"), 16)
-            back.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10))
-            val iv = ImageView(ctx)
-            iv.adjustViewBounds = true
-            iv.maxHeight = ui.dp(190)
-            iv.setImageResource(d.img)
-            back.addView(iv, ui.params(ui.WRAP, ui.WRAP))
-            ui.put(c, back, 12)
-            ui.put(c, ui.tv(d.title, 13f, Pal.DARK, true), 6)
-            ui.put(c, ui.tv(d.desc, 11f, Pal.SUB), 0)
-            ui.put(c, ui.btn("➕ Thêm vào màn hình", Pal.INDIGO_L, Pal.INDIGO) { pin(d.cls) }, 6)
+        c.addView(ui.tv("Ảnh xem trước là widget thật (dùng màu, phông, hiệu ứng và dữ liệu hiện tại). Chạm \"Thêm vào màn hình\" để đặt.", 11f, Pal.SUB))
+        ui.put(c, ui.tv("Giao diện chung cho mọi widget:", 12f, Pal.SUB, true), 10)
+        val chips = ui.row()
+        for (th in themes) {
+            chips.addView(ui.btn(th.name, Pal.INDIGO_L, Pal.INDIGO) { applyTheme(th) }, ui.params(0, ui.WRAP, 1f, 0, 0, 3, 3))
         }
+        ui.put(c, chips, 6)
+        spinner(c, "mood", "Tâm trạng thời tiết (nền và hiệu ứng tự đổi theo trời)", Renderer.MOOD_NAMES, 0)
+        spinners["mood"]?.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                if (pos != prefs.getInt("mood", 0)) {
+                    prefs.edit().putInt("mood", pos).apply()
+                    Renderer.updateAll(ctx)
+                    BaseWidget.refreshAll(ctx)
+                    renderPreview()
+                    renderGallery()
+                }
+            }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        ui.put(c, galleryBox, 4)
     }
 
     private fun appPicker(parent: LinearLayout, label: String, key: String) {

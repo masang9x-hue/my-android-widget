@@ -46,6 +46,13 @@ object Fx {
     }
 
     fun kindFromPrefs(p: SharedPreferences): String {
+        when (p.getInt("mood", 0)) {
+            2, 7 -> return "none"
+            3 -> return "rain2"
+            4 -> return "rain3"
+            5 -> return "cloud"
+            6 -> return "snow"
+        }
         val raw = p.getString("wjson", null) ?: return "none"
         return try {
             kindForCode(JSONObject(raw).getJSONObject("current").getInt("weather_code"))

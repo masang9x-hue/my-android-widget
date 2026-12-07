@@ -33,6 +33,13 @@ open class BaseWidget : AppWidgetProvider() {
         when (intent.action) {
             Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED ->
                 Renderer.updateAll(context)
+            Tpl.ACTION_PREV, Tpl.ACTION_NEXT, Tpl.ACTION_RESET -> {
+                val sp = context.getSharedPreferences(Weather.PREFS, Context.MODE_PRIVATE)
+                val cur = sp.getInt("cal_off", 0)
+                val nv = when (intent.action) { Tpl.ACTION_PREV -> cur - 1; Tpl.ACTION_NEXT -> cur + 1; else -> 0 }
+                sp.edit().putInt("cal_off", nv).apply()
+                Renderer.updateAll(context)
+            }
             AppWidgetManager.ACTION_APPWIDGET_UPDATE, ACTION_REFRESH -> {
                 val force = intent.action == ACTION_REFRESH
                 val pr = goAsync()
@@ -49,3 +56,19 @@ class Widget4x3 : BaseWidget()
 class Widget4x2 : BaseWidget()
 class Widget4x1 : BaseWidget()
 class Widget2x1 : BaseWidget()
+
+class TplDay : BaseWidget()
+class TplWeather : BaseWidget()
+class TplHd : BaseWidget()
+class TplCount : BaseWidget()
+class TplLcd : BaseWidget()
+class TplSys : BaseWidget()
+class TplBigwx : BaseWidget()
+class TplDual : BaseWidget()
+class TplStats : BaseWidget()
+class TplBento : BaseWidget()
+class TplFlip : BaseWidget()
+class TplVert : BaseWidget()
+class TplMonth2 : BaseWidget()
+class TplMonth : BaseWidget()
+class TplFc7 : BaseWidget()
