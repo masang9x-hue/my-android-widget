@@ -73,6 +73,14 @@ class ToolsTab(
     private var previewKind: String = prefs.getString("preview_kind", "4x3") ?: "4x3"
     private val previewHost = FrameLayout(ctx)
     private val galleryBox = ui.col()
+    private var galleryShown = false
+
+    private val themes = listOf(
+        Theme("Sáng", listOf("#FFFFFF", "#E2E8F0", "#0F172A", "#EA580C", "#334155", "#CBD5E1", "#0F172A"), 95, 1, 80, 1, 40, 8),
+        Theme("Tối", listOf("#26262C", "#0B0B10", "#FFFFFF", "#FDE047", "#E2E8F0", "#FFFFFF", "#FFFFFF"), 96, 1, 18, 1, 40, 10),
+        Theme("Trong suốt", listOf("#FFFFFF", "#FFFFFF", "#FFFFFF", "#FDE047", "#FFFFFF", "#FFFFFF", "#FFFFFF"), 16, 1, 45, 1, 40, 14),
+        Theme("Kính lỏng", listOf("#FFFFFF", "#A5B4FC", "#FFFFFF", "#FDE047", "#FFFFFF", "#FFFFFF", "#FFFFFF"), 30, 2, 85, 2, 70, 18)
+    )
 
     init {
         val root = ui.col()
@@ -82,11 +90,18 @@ class ToolsTab(
         buildAge(root)
         scroll.addView(root)
         ready = true
-        renderPreview()
-        renderGallery()
+        try { renderPreview() } catch (e: Exception) { }
+
     }
 
     fun view(): View = scroll
+
+    /** Thư viện widget dựng xem trước khá nặng nên chỉ dựng khi người dùng mở tab Tiện ích lần đầu. */
+    fun onShow() {
+        if (galleryShown) return
+        galleryShown = true
+        try { renderGallery() } catch (e: Exception) { }
+    }
 
     // ======================================================= STUDIO WIDGET
     private fun withA(c: Int, a: Int): Int = (a shl 24) or (c and 0x00FFFFFF)
@@ -584,12 +599,6 @@ class ToolsTab(
     private class Theme(val name: String, val hex: List<String>, val bgop: Int, val bStyle: Int,
                         val bAlpha: Int, val bW: Int, val bGlow: Int, val fAlpha: Int)
 
-    private val themes = listOf(
-        Theme("Sáng", listOf("#FFFFFF", "#E2E8F0", "#0F172A", "#EA580C", "#334155", "#CBD5E1", "#0F172A"), 95, 1, 80, 1, 40, 8),
-        Theme("Tối", listOf("#26262C", "#0B0B10", "#FFFFFF", "#FDE047", "#E2E8F0", "#FFFFFF", "#FFFFFF"), 96, 1, 18, 1, 40, 10),
-        Theme("Trong suốt", listOf("#FFFFFF", "#FFFFFF", "#FFFFFF", "#FDE047", "#FFFFFF", "#FFFFFF", "#FFFFFF"), 16, 1, 45, 1, 40, 14),
-        Theme("Kính lỏng", listOf("#FFFFFF", "#A5B4FC", "#FFFFFF", "#FDE047", "#FFFFFF", "#FFFFFF", "#FFFFFF"), 30, 2, 85, 2, 70, 18)
-    )
 
     private fun setSlider(key: String, value: Int) {
         val s = sliders[key] ?: return
@@ -662,7 +671,11 @@ class ToolsTab(
         val dims = if (item.size == "2x1") Pair(165, 90) else if (item.size == "4x1") Pair(343, 90) else Tpl.sizeDp(item.size)
         val fill = {
             stage.removeAllViews()
-            stage.addView(preview(item.rv(), dims.first, dims.second), ui.params(ui.MATCH, ui.WRAP))
+            try {
+                stage.addView(preview(item.rv(), dims.first, dims.second), ui.params(ui.MATCH, ui.WRAP))
+            } catch (e: Throwable) {
+                stage.addView(ui.tv("Không xem trước được (${e.javaClass.simpleName})", 11f, Color.WHITE))
+            }
         }
         fill()
         ui.put(galleryBox, stage, 14)
@@ -674,7 +687,7 @@ class ToolsTab(
     }
 
     private fun renderGallery() {
-        if (!ready) return
+        if (!ready || !galleryShown) return
         galleryBox.removeAllViews()
         galleryBox.addView(ui.tv("NHÓM CỔ ĐIỂN – KÉO GIÃN TỰ DO (2x1 · 4x1 · 4x2 · 4x3)", 11f, Pal.INDIGO, true))
         val fam = listOf(

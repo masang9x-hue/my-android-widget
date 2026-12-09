@@ -153,6 +153,7 @@ class MainActivity : Activity() {
 
     private fun select(index: Int) {
         if (index == 2) feng.onShow()
+        if (index == 3) tools.onShow()
         for (i in tabViews.indices) {
             tabViews[i].visibility = if (i == index) View.VISIBLE else View.GONE
             val t = navItems[i]
