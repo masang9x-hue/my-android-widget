@@ -25,3 +25,6 @@ v4.0: Thư viện widget mở rộng (15 kiểu mới: 2x2, 4x2, 4x3, 4x4) với
 giao diện chung Sáng/Tối/Trong suốt/Kính lỏng; tâm trạng thời tiết (nền tự đổi); phông chữ số riêng cho giờ và nhiệt độ
 (LCD 7 đoạn, Tektur, Jura, Pixel, Rỗng ruột, Khung 3D, Neon, Cao hẹp), chọn riêng theo từng kiểu widget.
 Phông và giấy phép: app/src/main/assets/licenses.
+
+v4.1: sửa lỗi app không mở được ở v4.0 (khởi tạo danh sách giao diện sai thứ tự gây NullPointerException khi mở);
+bỏ thẻ View không hợp lệ trong layout widget; thư viện widget chỉ dựng khi mở tab Tiện ích.
