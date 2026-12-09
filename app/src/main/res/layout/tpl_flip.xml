@@ -19,7 +19,7 @@
 <TextClock android:id="@+id/tf_h_f7" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:format12Hour="HH" android:format24Hour="HH" android:textSize="84sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:fontFamily="@font/ls_wire3d" android:visibility="gone" />
 <TextClock android:id="@+id/tf_h_f8" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:format12Hour="HH" android:format24Hour="HH" android:textSize="84sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:fontFamily="@font/ls_neon" android:visibility="gone" />
 <TextClock android:id="@+id/tf_h_f9" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:format12Hour="HH" android:format24Hour="HH" android:textSize="84sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:fontFamily="@font/big_shoulders" android:visibility="gone" />
-<View android:layout_width="match_parent" android:layout_height="1dp" android:layout_gravity="center_vertical" android:background="#66000000" />
+<ImageView android:layout_width="match_parent" android:layout_height="1dp" android:layout_gravity="center_vertical" android:background="#66000000" />
 </FrameLayout>
 </LinearLayout>
 </FrameLayout>
@@ -37,7 +37,7 @@
 <TextClock android:id="@+id/tf_m_f7" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:format12Hour="mm" android:format24Hour="mm" android:textSize="84sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:fontFamily="@font/ls_wire3d" android:visibility="gone" />
 <TextClock android:id="@+id/tf_m_f8" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:format12Hour="mm" android:format24Hour="mm" android:textSize="84sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:fontFamily="@font/ls_neon" android:visibility="gone" />
 <TextClock android:id="@+id/tf_m_f9" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:format12Hour="mm" android:format24Hour="mm" android:textSize="84sp" android:textColor="#FFFFFF" android:includeFontPadding="false" android:fontFamily="@font/big_shoulders" android:visibility="gone" />
-<View android:layout_width="match_parent" android:layout_height="1dp" android:layout_gravity="center_vertical" android:background="#66000000" />
+<ImageView android:layout_width="match_parent" android:layout_height="1dp" android:layout_gravity="center_vertical" android:background="#66000000" />
 </FrameLayout>
 </LinearLayout>
 </FrameLayout>
